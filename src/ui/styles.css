@@ -36,14 +36,13 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
 @media(prefers-reduced-motion:reduce){#panel[data-display="sidebar"],#panel[data-display="sidebar"]>*{transition-duration:0ms!important;transition-delay:0ms!important}}
 
 /* Separate from the clipped panel so the edge control remains reachable. */
-#drawer-handle{position:fixed;right:0;top:50%;transform:translateY(-50%);width:32px;height:166.67px;padding:16.67px 0 16.67px 12px;border:0;border-radius:16px 0 0 16px;background:transparent;color:#64748b;z-index:2147483647;touch-action:manipulation;transition:right var(--bugdone-multica-drawer-duration,320ms) cubic-bezier(.22,.61,.36,1)}
-#drawer-handle[data-open="true"]{right:calc(min(520px,100vw - 320px) - 1px)}
+#drawer-handle{position:fixed;right:0;top:50%;transform:translateY(-50%);width:32px;height:166.67px;padding:16.67px 0 16.67px 12px;border:0;border-radius:16px 0 0 16px;background:transparent;color:#64748b;z-index:2147483647;touch-action:manipulation;transition:color .15s}
 .drawer-handle-surface{position:relative;display:grid;place-items:center;width:20px;height:133.33px;overflow:hidden;border:0;border-radius:0;clip-path:path("M20 0 C20 25 0 16.667 0 50 L0 83.333 C0 116.667 20 108.333 20 133.333 Z");background-color:#e9eef5;transition:background-color .2s,color .2s}
 #drawer-handle[data-theme="dark"]{color:#aab6c7}
 #drawer-handle[data-theme="dark"] .drawer-handle-surface{background-color:#303844}
 .drawer-handle-surface::after{content:"";position:absolute;inset:-100% 0;background:linear-gradient(165deg,transparent 40%,#ffffff00 44%,#ffffffb3 50%,#ffffff00 56%,transparent 60%);transform:translateY(-65%);animation:drawer-handle-light 7s ease-in-out infinite;pointer-events:none}
 #drawer-handle svg{width:10px;height:18px;position:relative;z-index:1;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#drawer-handle[data-open="true"] svg{transform:rotate(180deg)}
+#drawer-handle[data-open="false"] svg{transform:rotate(180deg)}
 #drawer-handle:hover{background:transparent;color:#2563eb}#drawer-handle:hover .drawer-handle-surface{background-color:#dbeafe}
 #drawer-handle[data-theme="dark"]:hover{color:#93c5fd}#drawer-handle[data-theme="dark"]:hover .drawer-handle-surface{background-color:#3c4b60}
 #drawer-handle[data-theme="dark"] .drawer-handle-surface::after{filter:brightness(.55)}
@@ -51,9 +50,12 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
 #drawer-handle[data-theme="dark"]:active .drawer-handle-surface{background-color:#455a76;color:#bfdbfe}
 #drawer-handle:focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
 @keyframes drawer-handle-light{0%,55%{transform:translateY(-65%);opacity:0}60%{opacity:.7}85%{transform:translateY(65%);opacity:.7}90%,100%{transform:translateY(65%);opacity:0}}
-@media(max-width:760px){#drawer-handle[data-open="true"]{right:calc(min(520px,100vw) - 32px)}}
 @media(prefers-reduced-motion:reduce){#drawer-handle,.drawer-handle-surface{transition:none} .drawer-handle-surface::after{animation:none;display:none}}
 
 .version{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .repository-link{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:#64748b;text-decoration:none;transition:color .15s,background-color .15s}
 .repository-link:hover{color:#2563eb;background:#e8effb}.repository-link svg{display:block;flex:none}
+
+/* Keep native select interaction while giving the indicator consistent spacing. */
+#panel select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px}
+@media(forced-colors:active){#panel select:not([multiple]){appearance:auto;-webkit-appearance:auto;background-image:none}}

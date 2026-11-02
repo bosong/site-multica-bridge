@@ -14,6 +14,8 @@ export function createDrawerHandle(button) {
 
 // Read only the visible page behind the handle, excluding our own shadow host.
 export function drawerBackgroundTheme(document, window, button) {
+  // The open handle sits over our light panel, not over the underlying website.
+  if (button.dataset.open === 'true') return 'light';
   const host = button.getRootNode().host;
   const rect = button.getBoundingClientRect();
   const x = Math.max(0, Math.min(window.innerWidth - 1, rect.left - 16));
