@@ -78,7 +78,7 @@ export const GITHUB_PROFILE = {
 
 BUGDONE_PROFILE.captures.push({ ...BUGDONE_PROFILE.captures[0], id: 'bug-api-alias', origin: 'https://bugdone.cn' });
 
-export const BUILTIN_PROFILES = [BUGDONE_PROFILE, UMENG_PROFILE, GITHUB_PROFILE];
+export const BUILTIN_PROFILES = [GITHUB_PROFILE, BUGDONE_PROFILE, UMENG_PROFILE];
 
 export const PROFILE_TEMPLATE = {
     schemaVersion: 2, metadata: { name: '示例问题站点' }, defaultLabel: { mode: 'inherit' }, id: 'example-issues', version: 1, enabled: false,

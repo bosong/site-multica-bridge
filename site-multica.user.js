@@ -14,6 +14,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @grant        GM_setValue
 // @connect      api.multica.ai
 // @connect      img.bugdone.cn
@@ -220,7 +221,7 @@
     postActions: []
   };
   BUGDONE_PROFILE.captures.push({ ...BUGDONE_PROFILE.captures[0], id: "bug-api-alias", origin: "https://bugdone.cn" });
-  var BUILTIN_PROFILES = [BUGDONE_PROFILE, UMENG_PROFILE, GITHUB_PROFILE];
+  var BUILTIN_PROFILES = [GITHUB_PROFILE, BUGDONE_PROFILE, UMENG_PROFILE];
   var PROFILE_TEMPLATE = {
     schemaVersion: 2,
     metadata: { name: "示例问题站点" },
@@ -728,7 +729,8 @@ ${token}`) {
     }
   }
   __name(profileShareUrl, "profileShareUrl");
-  function buildCapturedDraft(record, profile) {
+  function buildCapturedDraft(record, profile, language = "zh") {
+    const english = language === "en";
     const values = {
       siteId: record.siteId,
       scopeId: record.scopeId,
@@ -745,7 +747,7 @@ ${token}`) {
     });
     const source = locationOf(record.sourceUrl);
     const sourceUrl = source && profile.allowedOrigins.includes(source.origin) && source.protocol === "https:" ? source.href : "";
-    const blocks = (record.descriptionBlocks || []).filter((block) => typeof block?.text === "string" && block.text.trim()).map((block) => `${block.heading || "内容"}：
+    const blocks = (record.descriptionBlocks || []).filter((block) => typeof block?.text === "string" && block.text.trim()).map((block) => `${block.heading || (english ? "Content" : "内容")}${english ? ":" : "："}
 ${block.text.trim()}`);
     const detailText = record.descriptionText || captureHtmlText(record.descriptionHtml);
     const shareUrl = profileShareUrl(profile, values);
@@ -753,12 +755,12 @@ ${block.text.trim()}`);
     const customDescription = profile.draft.descriptionTemplate?.replace(/{{([A-Za-z][A-Za-z\d]*)}}/g, (_, key) => String({ ...record.fields, ...values, description: detailText, sourceUrl, shareUrl, attachmentLinks }[key] ?? ""));
     const description = [
       sourceMarker(sourceKey),
-      customDescription ?? (sourceUrl ? `来源：${sourceUrl}` : ""),
-      !customDescription && shareUrl ? `只读分享：${shareUrl}` : "",
-      !customDescription && detailText ? `详细描述：
+      customDescription ?? (sourceUrl ? `${english ? "Source: " : "来源："}${sourceUrl}` : ""),
+      !customDescription && shareUrl ? `${english ? "Read-only link: " : "只读分享："}${shareUrl}` : "",
+      !customDescription && detailText ? `${english ? "Details:" : "详细描述："}
 ${detailText}` : "",
       ...blocks,
-      ...(record.attachmentWarnings || []).map((warning) => `附件未包含：${warning}`)
+      ...(record.attachmentWarnings || []).map((warning) => warning === "正文超过 20000 字符，任务中仅包含前 20000 字符；请打开来源查看完整正文" ? english ? "Description truncated: Only the first 20,000 characters are included. Open the source for the full text." : warning : `${english ? "Attachment omitted: " : "附件未包含："}${warning}`)
     ].filter(Boolean).join("\n\n");
     return {
       sourceKey,
@@ -783,7 +785,7 @@ ${text}`) {
     return (hash >>> 0).toString(16).padStart(8, "0");
   }
   __name(manualFingerprint, "manualFingerprint");
-  function buildManualDraft({ title, text, url }) {
+  function buildManualDraft({ title, text, url, language = "zh" }) {
     const source = locationOf(url);
     if (source?.protocol !== "https:" || !source.hostname) throw Error("手动捕获仅支持 HTTPS 网页");
     const selected = String(text || "").trim();
@@ -797,9 +799,9 @@ ${text}`) {
       fingerprint: manualFingerprint(source.href, selected),
       sourceUrl: source.href,
       title: String(title || selected.split("\n")[0]).trim().slice(0, 180),
-      description: `来源：${source.href}
+      description: `${language === "en" ? "Source: " : "来源："}${source.href}
 
-选取内容：
+${language === "en" ? "Selected text:" : "选取内容："}
 ${selected}`,
       attachments: []
     };
@@ -982,9 +984,9 @@ ${selected}`,
     return merged;
   }
   __name(mergeCapturedRecord, "mergeCapturedRecord");
-  function collectStandardRecords(profile, entries, store, sourceUrl) {
+  function collectStandardRecords(profile, entries2, store, sourceUrl) {
     let count = 0;
-    for (const { kind, item } of entries) {
+    for (const { kind, item } of entries2) {
       if (!profileIdentityMatches(profile, item, sourceUrl)) continue;
       const record = normalizeCapturedRecord(profile, item, { kind, sourceUrl });
       if (!record) continue;
@@ -1494,12 +1496,16 @@ ${selected}`,
   __name(draftSourceDetailUrl, "draftSourceDetailUrl");
 
   // src/sites/umeng.js
-  function buildUmengDraft(record, stackMode = "summary", profile = UMENG_PROFILE) {
-    const draft = buildCapturedDraft(record, profile);
+  function buildUmengDraft(record, stackMode = "summary", profile = UMENG_PROFILE, language = "zh") {
+    const localizedRecord = language === "en" ? { ...record, descriptionBlocks: record.descriptionBlocks?.map((block) => ({
+      ...block,
+      heading: { "应用版本": "App version", "最近发生时间": "Last seen" }[block.heading] || block.heading
+    })) } : record;
+    const draft = buildCapturedDraft(localizedRecord, profile, language);
     const policy = profile.processors?.stack || { maxStacks: 2, maxLines: 40, maxChars: 4e3 };
     const behavior = (record.logs || []).filter((log) => log.kind === "behavior" && log.text);
     const stacks = (record.logs || []).filter((log) => log.kind === "stack" && log.text);
-    const logText = behavior.map((log) => `行为日志 (${log.id})：
+    const logText = behavior.map((log) => `${language === "en" ? "Behavior log" : "行为日志"} (${log.id})${language === "en" ? ":" : "："}
 ${log.text}`).join("\n\n");
     draft.description = [draft.description, logText].filter(Boolean).join("\n\n");
     if (stackMode === "full") {
@@ -1514,11 +1520,12 @@ ${log.text}`).join("\n\n");
         const source = String(log.afterStack || embeddedSymbolicated?.[1] || log.originStack || log.text).trim();
         const lines = source.split(/\r?\n/);
         const excerpt = lines.slice(0, policy.maxLines).join("\n").slice(0, policy.maxChars);
-        const omitted = lines.length > policy.maxLines || source.length > excerpt.length ? "\n（其余堆栈帧已省略；可切换完整版）" : "";
-        return `堆栈 ${index + 1} · ${log.id} · ${log.afterStack || embeddedSymbolicated ? "符号化" : "原始"}
+        const omitted = lines.length > policy.maxLines || source.length > excerpt.length ? language === "en" ? "\n(Remaining stack frames omitted; switch to Full)" : "\n（其余堆栈帧已省略；可切换完整版）" : "";
+        const kind = log.afterStack || embeddedSymbolicated ? language === "en" ? "Symbolicated" : "符号化" : language === "en" ? "Original" : "原始";
+        return `${language === "en" ? "Stack" : "堆栈"} ${index + 1} · ${log.id} · ${kind}
 ${excerpt}${omitted}`;
       });
-      if (stacks.length > policy.maxStacks) excerpts.push(`另有 ${stacks.length - policy.maxStacks} 种堆栈未包含；可切换完整版。`);
+      if (stacks.length > policy.maxStacks) excerpts.push(language === "en" ? `${stacks.length - policy.maxStacks} more stacks omitted; switch to Full.` : `另有 ${stacks.length - policy.maxStacks} 种堆栈未包含；可切换完整版。`);
       draft.attachments = [{
         name: `umeng-stack-${record.recordId}-summary.txt`,
         content: excerpts.join("\n\n"),
@@ -1582,14 +1589,14 @@ ${excerpt}${omitted}`;
     const rule = profile.captures.find((item) => item.id === meta?.ruleId);
     const route = umengRoute(meta?.sourceUrl);
     if (!rule || !route) return null;
-    const entries = extractProfileItems(rule, response);
-    if (!entries.length) return null;
+    const entries2 = extractProfileItems(rule, response);
+    if (!entries2.length) return null;
     const request = meta.request || {};
     const scopeId = String(request.dataSourceId || route.appId);
     if (scopeId !== route.appId) return null;
     const routeKey = route.errorId ? recordKey({ siteId: profile.id, scopeId, recordId: route.errorId }) : "";
     if (rule.id === "umeng-error-stack") {
-      const data = entries[0].item, key = String(request.key || "");
+      const data = entries2[0].item, key = String(request.key || "");
       if (!routeKey || !key || data.key !== key) return null;
       const text = [data.originStack && `原始堆栈：
 ${data.originStack}`, data.afterStack && `符号化堆栈：
@@ -1606,7 +1613,7 @@ ${data.afterStack}`].filter(Boolean).join("\n\n");
     }
     if (rule.id === "umeng-log-list") {
       if (!routeKey || String(request.errorId) !== route.errorId) return null;
-      state.logCounts.set(routeKey, { captured: entries.length, total: Number(response?.data?.total || entries.length) });
+      state.logCounts.set(routeKey, { captured: entries2.length, total: Number(response?.data?.total || entries2.length) });
       const record = state.records.get(routeKey);
       if (record) state.records.set(routeKey, {
         ...record,
@@ -1616,8 +1623,8 @@ ${data.afterStack}`].filter(Boolean).join("\n\n");
       return record || null;
     }
     if (rule.id === "umeng-log-detail") {
-      if (!routeKey || String(request.errorId) !== route.errorId || String(request.logId || "") !== String(entries[0].item.logId || "")) return null;
-      const data = entries[0].item;
+      if (!routeKey || String(request.errorId) !== route.errorId || String(request.logId || "") !== String(entries2[0].item.logId || "")) return null;
+      const data = entries2[0].item;
       if (state.records.has(routeKey)) attachUmengLogDetail(state, routeKey, data);
       else {
         const pending = state.pendingLogs.get(routeKey) || [];
@@ -1627,7 +1634,7 @@ ${data.afterStack}`].filter(Boolean).join("\n\n");
       return state.records.get(routeKey) || null;
     }
     let latest = null;
-    for (const { kind, item } of entries) {
+    for (const { kind, item } of entries2) {
       const id = String(item.id || "");
       if (!/^\d{5,25}$/.test(id) || rule.id === "umeng-error-detail" && (id !== route.errorId || String(request.errorId) !== id)) continue;
       const sourceUrl = `https://apm.umeng.com/platform/${scopeId}/error_analysis/crash/detail/${id}`;
@@ -1860,6 +1867,7 @@ header .brand{min-width:0;flex:1}header .header-actions{flex:none;gap:4px}header
 #panel[data-display="sidebar"][data-open="true"]>header,#panel[data-display="sidebar"][data-open="true"]>.tabs,#panel[data-display="sidebar"][data-open="true"]>.content,#panel[data-display="sidebar"][data-open="true"]>.bug-action-bar,#panel[data-display="sidebar"][data-open="true"]>footer{opacity:1;transition:opacity 180ms ease-out 80ms}
 .settings-heading{flex-wrap:wrap}.settings-heading button{white-space:nowrap}.settings-heading small{display:block;margin-top:5px}.settings-heading [data-kind=success]{color:#15803d}.settings-heading [data-kind=error]{color:#b91c1c}.settings-heading [data-kind=warning]{color:#b45309}.settings-reset-dialog{width:min(440px,calc(100vw - 40px));border:1px solid #dce1ec;border-radius:16px;padding:22px;color:#334155;box-shadow:0 24px 80px #0f172a40}.settings-reset-dialog::backdrop{background:#0f172a66}.settings-reset-dialog h3{margin:0 0 14px}.settings-reset-dialog p{font-size:13px;line-height:1.8}.shortcut-control{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.shortcut-control input{width:126px;font-size:12px;text-align:center}.shortcut-control button{padding:8px 9px;font-size:11px}
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #e5e8f0}.setting-row:last-child{border-bottom:0}.setting-copy{min-width:0}.setting-copy strong{display:block;font-size:13px;color:#273449}.setting-copy small{display:block;margin-top:4px}.setting-control{flex:none}.switch{position:relative;display:inline-flex;align-items:center;width:44px;height:26px;margin:0;cursor:pointer}.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.switch-track{width:44px;height:26px;border-radius:20px;background:#cbd5e1;transition:background .15s}.switch-track::after{content:"";display:block;width:20px;height:20px;margin:3px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #1e293b33;transition:transform .15s}.switch input:checked+.switch-track{background:#2563eb}.switch input:checked+.switch-track::after{transform:translateX(18px)}.switch input:focus-visible+.switch-track{outline:3px solid #93c5fd;outline-offset:2px}.segmented{display:flex;padding:3px;border:1px solid #dce1ec;border-radius:9px;background:#f1f3f6}.segmented button{padding:8px 12px;border:0;background:transparent;color:#64748b;font-size:12px;white-space:nowrap}.segmented button:hover{background:#e5eaf2}.segmented button[aria-pressed="true"]{background:#fff;color:#1e293b;box-shadow:0 1px 4px #1e293b1c}.settings-group>.hint{margin:0 0 4px}.settings-group .field>.hint{margin:4px 0 0}.profile-intro{margin:0 0 16px}.profile-json-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:7px}.profile-json-heading label{margin:0}.profile-template-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}.profile-template-actions select{width:auto;max-width:180px;padding:7px 10px;font-size:12px}.profile-template-actions button{padding:8px 11px;font-size:12px}.profile-template-actions :disabled{opacity:.45;cursor:not-allowed}.profile-guide{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);gap:9px 12px;margin:12px 0 0;font-size:12px}.profile-guide dt{font-weight:700;color:#334155;overflow-wrap:anywhere}.profile-guide dd{margin:0;color:#64748b;overflow-wrap:anywhere}.profile-guide dt:not(:first-child),.profile-guide dd:not(:nth-child(2)){padding-top:8px;border-top:1px solid #edf0f5}
+.setting-control select#language{width:132px;max-width:100%}.setting-row{min-width:0}.setting-copy small{line-height:1.55;overflow-wrap:anywhere}.tabs{gap:16px}.tabs button{font-size:12px}.header-actions{min-width:0}
 .builtin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.capture-sites-heading{margin-top:18px;font-size:13px}.builtin-card{position:relative;min-width:0;padding:12px;border-radius:12px;background:#f8fbff;border:1px solid #dbeafe;color:#273449}.builtin-open{display:grid;gap:4px;width:100%;padding:0 52px 0 0;text-align:left;border:0;background:transparent;color:inherit;border-radius:4px}.builtin-open:hover{background:transparent}.builtin-switch{position:absolute;right:12px;top:12px}.builtin-card:hover{background:#eff6ff}.builtin-card strong{font-size:13px}.builtin-card small{font-size:11px;color:#71839a}.builtin-open span{font-size:11px;color:#2563eb}@media(max-width:560px){.builtin-grid{grid-template-columns:1fr}}
 #task-extras>summary{display:none}.quick-foot #submit{margin-left:auto}.quick-source #task-source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}.quick-options select:hover{border-color:#b7becb}.quick-body .task-description:focus,.quick-body .task-title:focus{box-shadow:none}
 #count{margin:0 0 14px;font-size:12px;color:#8290a5}#warning{margin:10px 0 0;font-size:12px;line-height:1.7;color:#896a31}#handoff-title{margin:0;color:#334155;font-weight:600;overflow-wrap:anywhere}#handoff-meta{margin:8px 0 0}.target{display:grid;gap:4px;overflow-wrap:anywhere}.target small{font-size:11px;text-transform:uppercase;letter-spacing:.8px}.target strong{font-weight:500;font-size:13px}.divider{height:1px;background:#edf0f5;margin:14px 0}.check{display:flex;align-items:flex-start;gap:9px;font-weight:400;line-height:1.7;margin-top:17px}.check input{width:16px;height:16px;flex:none;margin:3px 0;accent-color:#3b82f6}.check span{font-size:12px;color:#66758b}.submit{width:100%;margin-top:16px}
@@ -1897,16 +1905,534 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
 /* Keep native select interaction while giving the indicator consistent spacing. */
 #panel select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px}
 @media(forced-colors:active){#panel select:not([multiple]){appearance:auto;-webkit-appearance:auto;background-image:none}}
+@media(max-width:520px){.setting-row{flex-direction:column;align-items:stretch;gap:8px}.setting-control{align-self:stretch}.setting-control select,.setting-control select#language{width:100%}.setting-control.switch{align-self:flex-end}.setting-control.segmented{align-self:flex-start}.shortcut-control{justify-content:flex-start}}
 `;
 
   // src/ui/panel.html
-  var panel_default = '<button id="launch" aria-expanded="false" aria-controls="panel"><img src="/Templates/Default/Images/ai.webp" alt=""><span class="launch-text">Multica-AI · 未配置</span><span class="status-dot" aria-hidden="true"></span></button>\n      <section id="panel" role="dialog" aria-label="Issues处理工作台" hidden>\n        <header><div class="brand"><img class="brand-icon" src="/Templates/Default/Images/ai.webp" alt=""><div><h2>Multica-AI</h2><small>Issues处理工作台</small></div></div><div class="header-actions"><button id="open-multica" class="text-button">打开 Multica</button><button id="refresh-connection" data-action class="icon-button" title="刷新连接" aria-label="刷新连接">↻</button><button id="close" class="icon-button" aria-label="关闭面板">×</button></div></header>\n        <nav class="tabs" role="tablist" aria-label="工作台栏目">\n          <button id="tab-bug" role="tab" data-tab="bug" aria-selected="true" aria-controls="view-bug">信息捕获</button>\n          <button id="tab-multica" role="tab" data-tab="multica" aria-selected="false" aria-controls="view-multica" tabindex="-1">AI任务创建</button>\n          <button id="tab-processing" role="tab" data-tab="processing" aria-selected="false" aria-controls="view-processing" tabindex="-1">处理列表</button>\n          <button id="tab-settings" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" tabindex="-1">设置</button>\n          <button id="tab-profiles" role="tab" data-tab="profiles" aria-selected="false" aria-controls="view-profiles" tabindex="-1">站点配置</button>\n        </nav>\n        <div class="content">\n          <section id="view-bug" role="tabpanel" aria-labelledby="tab-bug"><p id="capture-paused" class="hint" hidden>自动捕获已暂停，已有内容与草稿仍保留，可继续手动填写或在捕获设置中恢复。</p>\n            <div id="generic-capture" hidden>\n              <div class="section-intro"><div><div class="eyebrow">SOURCE CAPTURE</div><h3 id="capture-heading">信息捕获</h3></div><span id="capture-state" class="badge">待捕获</span></div>\n              <p id="capture-help" class="hint"></p>\n              <div id="umeng-selector" class="card" hidden><label for="capture-record">选择崩溃记录</label><select id="capture-record"></select><p id="capture-coverage" class="hint"></p></div>\n              <div id="umeng-stack-options" class="card" hidden><div class="attachment-mode"><strong>堆栈 TXT 版本</strong><div class="segmented" role="group" aria-label="堆栈 TXT 版本"><button id="umeng-stack-summary" type="button" aria-pressed="true" data-action>精简版</button><button id="umeng-stack-full" type="button" aria-pressed="false" data-action>完整版</button></div></div><p class="hint">精简版优先保留符号化堆栈，最多两种堆栈、每种前 40 行；完整版会上传捕获到的全部堆栈。</p></div>\n              <div id="manual-selector" class="card" hidden><p class="hint">先在网页中选中需要的可见文字，再点击捕获。仅在点击时读取选区，不监听接口或复制整页。</p><div class="row"><button id="capture-selection" type="button">捕获所选文字</button></div></div>\n              <div class="card"><div class="field"><div class="label-row"><label for="capture-title">任务标题草稿</label><button id="reset-page-capture" type="button" class="text-button" hidden>按当前页面重新生成</button></div><input id="capture-title" placeholder="可直接填写，也可选择记录或捕获网页文字"></div><div class="field"><label for="capture-description">任务描述草稿</label><textarea id="capture-description" rows="15" placeholder="可直接填写任务描述；没有关联问题也能进入下一步。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="capture-attachments" class="attachment-list"></div></div></div>\n            </div>\n            <div id="bugdone-capture">\n            <div class="section-intro"><div><div class="eyebrow">BUG CONTEXT</div><h3>确认问题与上下文</h3></div><span id="bug-state" class="badge">等待详情</span></div>\n            <p id="count">等待捕获 · 请打开一个 Bug 的详情</p>\n            <div class="card"><label for="bug">选择 Bug</label><select id="bug" aria-describedby="warning"></select><p id="warning">打开 Bug 详情后，内容会自动同步到这里。</p></div>\n            <div class="card"><div class="attachment-mode"><strong>截图上传版本</strong><div class="segmented" role="group" aria-label="截图上传版本"><button id="bug-image-compressed" type="button" aria-pressed="true" data-action>压缩版</button><button id="bug-image-original" type="button" aria-pressed="false" data-action>原图</button></div></div><p class="hint">压缩版最长边不超过 2200 像素；点击下一步时生成并预览实际要上传的文件。无法压缩时请切换原图。</p></div>\n            <div class="card">\n              <div class="field"><label for="title">任务标题</label><input id="title" placeholder="可直接填写，或捕获 Bug 后自动填入"><p class="hint">已生成 [BugDone] #编号 和末尾查重标记；点击下一步后可编辑，提交时不会改写。</p></div>\n              <div class="field"><label for="share-url">只读分享链接</label><input id="share-url" readonly placeholder="捕获项目 ID 和 Bug ID 后生成"><p class="hint">采用 BugDone 原生分享地址规则，已同步到下方预览。</p></div>\n              <div class="field"><div class="label-row"><label for="description">提交内容预览（可编辑）</label><button id="restore" class="text-button">重新生成</button></div><textarea id="description" rows="13" placeholder="可直接填写任务内容；捕获详情后也会自动生成。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="bug-attachments" class="attachment-list"></div></div>\n            </div>\n            <details class="card"><summary>手动导入 BugDone 响应</summary><p class="hint">自动捕获不可用时，可导入列表或详情接口的响应。</p><textarea id="json" rows="6" aria-label="BugDone 响应 JSON" placeholder="粘贴 Result / ReturnObj 格式 JSON，不要粘贴请求头或 Cookie"></textarea><div class="row"><button id="import" data-action class="secondary">导入响应</button></div></details>\n            </div>\n          </section>\n          <section id="view-multica" role="tabpanel" aria-labelledby="tab-multica" hidden>\n            <div class="card quick-card"><div class="quick-head"><strong>快速创建</strong><button id="new-blank-task" type="button" class="text-button">新建空白任务</button></div><div class="quick-body"><input id="task-title" class="task-title" aria-label="任务标题" placeholder="任务标题"><textarea id="task-description" class="task-description" rows="7" aria-label="任务描述" placeholder="添加描述..."></textarea><div class="quick-source"><strong>🔗 当前浏览页面</strong><span id="task-source">来源将随任务保存</span></div><p id="task-attachment-mode" class="hint" hidden></p><div id="selected-attachments" class="attachment-list" aria-live="polite"></div><details id="source-attachments" class="field" hidden><summary>来源附件 · 查看或手动添加</summary><div id="available-source-attachments" class="attachment-list"></div></details><div class="quick-assignee"><span class="quick-avatar">M</span><span>连接后可选择智能体接收任务</span></div><div class="quick-options"><select id="task-status" aria-label="任务状态"><option value="todo">◯ 待办</option><option value="backlog">待整理</option><option value="in_progress">进行中</option><option value="in_review">待审核</option><option value="done">已完成</option><option value="blocked">已阻塞</option></select><select id="task-priority" aria-label="优先级"><option value="none">－ 无优先级</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="urgent">紧急</option></select><select id="agent" aria-label="处理智能体"><option value="">选择智能体</option></select><select id="task-project" aria-label="项目"><option value="">无项目</option></select><button id="task-more" class="secondary more-button" type="button" aria-label="更多选项">•••</button></div><details id="task-extras" class="quick-dates"><summary>更多选项</summary><div class="task-grid"><div class="field"><label for="task-label">标签</label><select id="task-label"><option value="">无标签</option></select></div><div class="field"><label for="task-start">开始日期</label><input id="task-start" type="date"></div><div class="field"><label for="task-due">截止日期</label><input id="task-due" type="date"></div></div></details></div><div class="quick-foot"><button id="task-attachments" class="text-button" type="button" title="添加本地附件" aria-label="添加本地附件">📎</button><input id="attachment-picker" type="file" multiple hidden><label><input id="agent-task" type="checkbox" checked>智能体任务</label><label><input id="continue-create" type="checkbox">继续创建</label><button id="submit" data-action class="submit">创建任务 ↵</button></div></div>\n          </section>\n          <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>\n            <div class="section-intro settings-heading"><div><div class="eyebrow">PREFERENCES</div><h3>设置</h3><small id="settings-save-state" role="status" aria-live="polite">更改会自动保存</small></div><button id="reset-preferences" class="secondary" type="button" data-action>恢复偏好默认值</button></div>\n            <div class="card settings-category"><div class="settings-group"><h4>基础配置</h4><div class="field"><label for="api">API 服务根地址</label><select id="api"></select><p class="hint">选择官方服务，或添加你自己的 Multica 服务。</p><div id="custom-server-panel" class="custom-server-panel" hidden><label for="custom-api">添加自建服务器</label><div class="inline-control"><input id="custom-api" type="url" placeholder="https://your-multica.example"><button id="add-api" class="secondary">添加</button></div></div></div><div class="field"><label for="token">访问令牌（API Token）</label><input id="token" type="password" autocomplete="off"><p class="hint">用于连接 Multica，自动保存到脚本存储；修改后点击手动连接验证。</p></div><div class="row"><button id="connect" data-action>手动连接 / 刷新</button></div><p class="hint">自建服务器还需允许油猴或 Mac App 网络桥访问。</p></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>任务默认配置</h4><div class="field"><label for="workspace">默认工作区</label><select id="workspace"><option value="">请先连接</option></select><p class="hint">新任务使用这个工作区，可随时切换。</p></div><div class="field"><label for="default-project">默认项目</label><select id="default-project"><option value="">请先连接</option></select><p class="hint">预先填入任务创建页，提交前仍可修改。</p></div><div class="field"><label for="default-agent">默认处理智能体</label><select id="default-agent"><option value="">请先连接</option></select><p class="hint">新任务默认指派给这位智能体。</p></div><div class="field"><label for="default-label">默认标签</label><select id="default-label"><option value="">不指定标签</option></select><p class="hint">新任务默认使用的标签，可留空。</p></div></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>捕获设置</h4>\n<div class="setting-row"><div class="setting-copy"><strong>启用信息捕获</strong><small>暂停自动捕获，保留已有内容与草稿；不改变各站点的启停状态。</small></div><label class="switch setting-control" aria-label="启用信息捕获"><input id="capture-enabled" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n<div class="capture-sites-heading"><strong>站点捕获</strong><p class="hint">与站点配置中的开关共用状态；关闭总开关时，下面的站点不会自动捕获。</p></div><div id="capture-sites"></div>\n<div class="setting-row"><div class="setting-copy"><strong>图片默认版本</strong><small>后续捕获默认使用的图片版本，单次任务仍可切换。</small></div><div class="setting-control segmented" role="group" aria-label="图片默认版本"><button id="capture-image-compressed" type="button">压缩图</button><button id="capture-image-original" type="button">原图</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>日志默认版本</strong><small>后续捕获默认使用的日志版本；仅对支持日志精简的来源生效。</small></div><div class="setting-control segmented" role="group" aria-label="日志默认版本"><button id="capture-log-summary" type="button">精简版</button><button id="capture-log-full" type="button">完整版</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>自动带入捕获附件</strong><small>新草稿自动关联捕获的附件；关闭后仍可在任务页预览并手动添加，已有任务草稿不变。</small></div><label class="switch setting-control" aria-label="自动带入捕获附件"><input id="capture-auto-attachments" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n</div></div><div class="card settings-category"><div class="settings-group"><h4>UI 设置</h4><div class="setting-row"><div class="setting-copy"><strong>入口显示范围</strong><small>隐藏入口时，仍可用快捷键或油猴菜单打开工作台。</small></div><div class="setting-control"><select id="entry-visibility" aria-label="入口显示范围"><option value="configured">仅匹配配置的页面（默认）</option><option value="all">所有 HTTPS 网页</option><option value="shortcut">仅快捷键或菜单打开</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>打开／关闭任务面板快捷键</strong><small id="shortcut-description">在当前网页按快捷键打开或关闭面板</small></div><div class="setting-control shortcut-control"><input id="shortcut" type="text" readonly aria-label="当前任务面板快捷键"><button id="edit-shortcut" class="secondary" type="button">修改</button><button id="reset-shortcut" class="secondary" type="button">恢复默认</button></div></div><div class="setting-row"><div class="setting-copy"><strong>主面板显示样式</strong><small>选择工作台以侧边栏或浮窗方式显示</small></div><div class="setting-control segmented" role="group" aria-label="主面板显示样式"><button id="mode-sidebar" type="button" aria-pressed="false">侧边栏</button><button id="mode-floating" type="button" aria-pressed="true">浮窗</button></div></div><div class="setting-row"><div class="setting-copy"><strong>显示抽屉把手</strong><small>仅侧边栏模式生效。打开面板后显示边缘把手，点击可收起或展开。</small></div><label class="switch setting-control" aria-label="显示抽屉把手"><input type="checkbox" id="show-drawer-handle"><span class="switch-track" aria-hidden="true"></span></label></div><div class="setting-row"><div class="setting-copy"><strong>隐藏 BugDone 原有 AI 按钮</strong><small>隐藏页面内置的 AI 入口（openIntelligentTracking）</small></div><label class="switch setting-control" aria-label="隐藏 BugDone 原有 AI 按钮"><input type="checkbox" id="hide-native-ai"><span class="switch-track" aria-hidden="true"></span></label></div></div></div>\n            <p class="version"><span>Issues → Multica · v${SCRIPT_VERSION}</span><a class="repository-link" href="https://github.com/bosong/site-multica-bridge" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看项目" aria-label="在 GitHub 查看 Site Multica Bridge 仓库"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.558 21.923c.563.104.768-.244.768-.542 0-.267-.01-.974-.015-1.913-3.13.68-3.79-1.51-3.79-1.51-.512-1.3-1.25-1.646-1.25-1.646-1.022-.699.078-.685.078-.685 1.13.08 1.725 1.16 1.725 1.16 1.005 1.723 2.637 1.225 3.28.937.102-.728.394-1.225.715-1.507-2.498-.284-5.124-1.25-5.124-5.564 0-1.229.44-2.234 1.159-3.021-.116-.285-.502-1.43.11-2.98 0 0 .944-.302 3.094 1.154A10.79 10.79 0 0 1 12 6.177c.956.005 1.918.13 2.817.38 2.15-1.457 3.092-1.154 3.092-1.154.614 1.55.228 2.695.112 2.98.721.787 1.158 1.792 1.158 3.021 0 4.326-2.63 5.277-5.137 5.556.404.35.765 1.043.765 2.1 0 1.516-.014 2.74-.014 3.112 0 .3.203.65.774.54A11.25 11.25 0 0 0 12 .75Z"/></svg></a></p>\n          </section>\n          <section id="view-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>\n            <div class="section-intro"><div><div class="eyebrow">SOURCE CONFIGURATION</div><h3>站点配置</h3></div></div>\n            <p class="hint profile-intro">用于定义目标网站、适用页面和信息捕获规则，将捕获结果整理为 AI 任务的标题、内容和附件。内置配置可直接使用或调整；新增网站请先选择“新建配置”，再使用模板。</p>\n            <div class="card"><div class="settings-group"><h4>内置站点配置</h4><div class="builtin-grid"><div class="builtin-card"><button id="open-bugdone-profile" type="button" class="builtin-open"><strong>BugDone</strong><small>www.bugdone.cn</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用BugDone站点"><input type="checkbox" id="builtin-enable-bugdone"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-umeng-profile" type="button" class="builtin-open"><strong>友盟 APM</strong><small>apm.umeng.com</small><span id="umeng-profile-state">内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用友盟 APM站点"><input type="checkbox" id="builtin-enable-umeng"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-github-profile" type="button" class="builtin-open"><strong>GitHub Issues</strong><small>github.com</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用GitHub Issues站点"><input type="checkbox" id="builtin-enable-github"><span class="switch-track" aria-hidden="true"></span></label></div></div><p class="hint">导入声明式 JSON 配置，可为 HTTPS 网站指定列表页、详情页、接口和字段映射。配置不会执行网页脚本；保存后当前页面立即应用；其他已打开页面需刷新。</p><div class="field"><label for="profile-list">站点配置</label><select id="profile-list"></select><p class="hint">内置配置也可调整；删除内置覆盖会恢复默认。来源身份与查重键保持稳定，自定义配置保存后手动启用。</p></div><div class="field"><label for="profile-label-mode">此站点的默认标签</label><select id="profile-label-mode"><option value="inherit">继承全局默认标签</option><option value="none">不指定标签</option><option value="fixed">指定标签（绑定当前服务和工作区）</option></select><select id="profile-label-value" hidden aria-label="站点指定标签"></select><p class="hint">进入任务创建页时应用；用户最后的选择优先。指定标签不会跨工作区使用。修改后点击校验并保存。</p></div><div class="field"><div class="profile-json-heading"><label for="profile-json">配置 JSON</label><div class="profile-template-actions"><select id="profile-template-mode" disabled aria-label="新建配置模板类型"><option value="api">接口捕获模板</option><option value="text">文本捕获模板</option><option value="blank">空白填写模板</option></select><button id="use-profile-template" disabled type="button" class="secondary">使用合成模板新建</button></div></div><textarea id="profile-json" rows="8" placeholder="粘贴符合 schemaVersion: 2 的站点配置，不要包含 Token、Cookie 或私密日志"></textarea></div><div class="row"><button id="save-profile" type="button" class="secondary">校验并保存</button><button id="toggle-profile" type="button" class="secondary">启用 / 停用</button><button id="export-profile" type="button" class="secondary">导出配置</button><button id="rollback-profile" type="button" class="secondary">回滚上一版</button><button id="delete-profile" type="button" class="secondary">删除所选配置</button></div><details id="profile-response-test" class="field"><summary>用合成响应试运行字段映射</summary><textarea id="profile-sample" rows="4" placeholder="粘贴不含私密信息的合成响应 JSON；内容不会保存"></textarea><div class="row"><button id="test-profile" type="button" class="secondary">试运行</button></div></details><p id="profile-feedback" class="hint"></p><details id="profile-field-guide" class="field"><summary>配置字段说明与填写规则</summary><dl class="profile-guide">\n<dt>captureMode</dt><dd>api（缺省）接口捕获；text 只在主动捕获时把 pageTitle/pageUrl/selectedText 填入 draft 模板；blank 空白填写。text/blank 可省略 captures、record、dedup，不能声明自动附件或源站动作。</dd><dt>schemaVersion</dt><dd>配置格式版本；支持 1 和 2，新配置使用 2。</dd>\n<dt>id</dt><dd>站点配置唯一标识，使用小写字母、数字和连字符；不能与内置配置重复。</dd>\n<dt>version</dt><dd>此配置的修订号，修改映射时建议递增。</dd>\n<dt>enabled</dt><dd>是否自动捕获；新导入默认停用，核对后在此页启用。</dd>\n<dt>allowedOrigins</dt><dd>允许读取的 HTTPS 站点根地址；不是页面路径，也不包含请求密钥。</dd>\n<dt>pages</dt><dd>浏览器地址规则：kind 为 list 或 detail，path 支持单段 :参数 与 *。页面地址不等于接口地址。</dd>\n<dt>captures</dt><dd>接口规则：id、GET/POST method、同站点 origin、path（可含 :参数）、maxResponseBytes；requestOnPage 可在当前匹配页面主动 GET JSON，可选 requestKeys 用于核对请求身份。</dd>\n<dt>success</dt><dd>可选接口响应成功条件：有限的 JSON path 与 equals 值；若响应没有成功标志可省略。</dd>\n<dt>variants</dt><dd>从响应中提取列表或详情：kind、JSON path、array/object type；列表包装项可用 itemPath 指向实际记录。</dd>\n<dt>record</dt><dd>记录字段路径：scopeId、recordId、title 必填；number、descriptionHtml、descriptionText、sourceUrl 可选。路径支持 $.field.subfield，或按顺序取非空值的路径数组。</dd>\n<dt>draft</dt><dd>任务标题模板 titleTemplate、可选正文模板 descriptionTemplate（支持 description/sourceUrl/shareUrl）；可插入 {{siteId}}、{{scopeId}}、{{recordId}}、{{number}}、{{title}}。</dd>\n<dt>defaultLabel</dt><dd>mode: inherit 继承全局、none 不带标签、fixed 指定标签；fixed 必须同时配置 id、api、workspace。用户在任务创建页可覆盖。</dd><dt>identity</dt><dd>scopeTemplate 校验页面与记录范围，recordParam 校验详情编号，recordFormat 限制编号格式，sourceTemplate 核对规范来源链接。</dd><dt>metadata / presentation</dt><dd>name 显示来源名称；recordLabel 记录选择标题；hideSelectors / drawerSelectors 为简单 ID 或 class 选择器；drawerPaddingSelectors 在抽屉期间保持目标左内边距的正常值，关闭后恢复，用于兼容滚动条补偿。旧内置覆盖会继承此项默认值，显式 [] 可关闭。</dd><dt>links / processors</dt><dd>shareTemplate 生成只读分享链接；stack 中的 maxStacks、maxLines、maxChars 控制精简堆栈。</dd><dt>dedup</dt><dd>来源键模板 keyTemplate，必须包含 {{scopeId}} 和 {{recordId}}，用于跨浏览器查重。</dd>\n<dt>attachments</dt><dd>最多 8 条：kind: text 读取响应文本，需 maxChars（最多 200000）；kind: image-url 读取配置允许的 HTTPS 图片地址。两者均需 id、path、filenameTemplate；items 配置数组内 url/name/filter，allowedOrigins 单独限定下载域，transform 配置图片压缩；提交前可移除。</dd>\n<dt>postActions</dt><dd>可信动作列表。BugDone 支持 bugdone.start-processing，可用 enabled 关闭；仅新建成功执行，复用任务不写回。禁止任意脚本或 POST。</dd>\n</dl></details></div></div>\n          </section>\n          <section id="view-processing" role="tabpanel" aria-labelledby="tab-processing" hidden>\n            <div class="section-intro processing-heading"><div><div class="eyebrow">LOCAL HISTORY</div><h3>处理列表</h3></div><select id="processing-site" class="processing-site-select" aria-label="处理列表站点"></select></div><div class="processing-actions"><button id="refresh-processing" class="text-button" type="button">刷新状态</button><span id="processing-count">共 0 条</span></div>\n            <p id="processing-help" class="hint processing-help">这里记录本浏览器中已提交给 Multica-AI 的 Bug。打开本栏会查询任务状态；删除只移除本地记录，不会删除 Multica 任务。</p><div id="processing-list" aria-describedby="processing-help"></div>\n          </section>\n        </div>\n        <div id="bug-action-bar" class="bug-action-bar"><button id="next" data-action>下一步：AI任务创建 →</button></div>\n        <footer><p id="message" role="status" aria-live="polite">尚未提交 · 请先核对 Bug 详情。</p></footer>\n        <dialog id="reset-preferences-dialog" class="settings-reset-dialog" aria-labelledby="reset-preferences-title"><h3 id="reset-preferences-title">恢复偏好默认值？</h3><p>任务默认配置、图片和日志版本、附件默认关联、界面样式、入口位置和快捷键将恢复默认。</p><p>保留服务器、访问令牌、自建服务器列表、处理列表、站点配置和启停状态、捕获总开关、附件及当前任务草稿。未缓存的默认选项将在下次连接时选择首项。</p><div class="row end"><button id="cancel-reset-preferences" class="secondary" type="button">取消</button><button id="confirm-reset-preferences" type="button" data-action>恢复默认</button></div></dialog>\n        <div id="attachment-preview" class="attachment-preview" hidden role="dialog" aria-modal="true" aria-labelledby="attachment-preview-title"><div class="attachment-preview-card"><div class="attachment-preview-head"><strong id="attachment-preview-title">附件预览</strong><button id="attachment-preview-close" class="icon-button" type="button" aria-label="关闭附件预览">×</button></div><div class="attachment-preview-body"><img id="attachment-preview-image" alt="附件图片" hidden><pre id="attachment-preview-text" hidden></pre></div><a id="attachment-preview-link" class="attachment-preview-link" target="_blank" rel="noopener noreferrer" hidden>打开原始附件 ↗</a></div></div>\n      </section>\n      <div id="success" class="success" popover="manual" hidden role="status" aria-live="polite"><span class="success-mark">✓</span><div><strong>创建成功</strong><span class="success-copy"></span></div></div>\n<button id="drawer-handle" type="button" aria-label="展开工作台" aria-controls="panel" aria-expanded="false" data-open="false" hidden><span class="drawer-handle-surface" aria-hidden="true"><svg viewBox="0 0 16 24" fill="none"><path d="m10 6-6 6 6 6"/></svg></span></button>\n';
+  var panel_default = '<button id="launch" aria-expanded="false" aria-controls="panel"><img src="/Templates/Default/Images/ai.webp" alt=""><span class="launch-text">Multica-AI · 未配置</span><span class="status-dot" aria-hidden="true"></span></button>\n      <section id="panel" role="dialog" aria-label="Issues处理工作台" hidden>\n        <header><div class="brand"><img class="brand-icon" src="/Templates/Default/Images/ai.webp" alt=""><div><h2>Multica-AI</h2><small>Issues处理工作台</small></div></div><div class="header-actions"><button id="open-multica" class="text-button">打开 Multica</button><button id="refresh-connection" data-action class="icon-button" title="刷新连接" aria-label="刷新连接">↻</button><button id="close" class="icon-button" aria-label="关闭面板">×</button></div></header>\n        <nav class="tabs" role="tablist" aria-label="工作台栏目">\n          <button id="tab-bug" role="tab" data-tab="bug" aria-selected="true" aria-controls="view-bug">信息捕获</button>\n          <button id="tab-multica" role="tab" data-tab="multica" aria-selected="false" aria-controls="view-multica" tabindex="-1">AI任务创建</button>\n          <button id="tab-processing" role="tab" data-tab="processing" aria-selected="false" aria-controls="view-processing" tabindex="-1">处理列表</button>\n          <button id="tab-settings" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" tabindex="-1">设置</button>\n          <button id="tab-profiles" role="tab" data-tab="profiles" aria-selected="false" aria-controls="view-profiles" tabindex="-1">站点配置</button>\n        </nav>\n        <div class="content">\n          <section id="view-bug" role="tabpanel" aria-labelledby="tab-bug"><p id="capture-paused" class="hint" hidden>自动捕获已暂停，已有内容与草稿仍保留，可继续手动填写或在捕获设置中恢复。</p>\n            <div id="generic-capture" hidden>\n              <div class="section-intro"><div><div class="eyebrow">SOURCE CAPTURE</div><h3 id="capture-heading">信息捕获</h3></div><span id="capture-state" class="badge">待捕获</span></div>\n              <p id="capture-help" class="hint"></p>\n              <div id="umeng-selector" class="card" hidden><label for="capture-record">选择崩溃记录</label><select id="capture-record"></select><p id="capture-coverage" class="hint"></p></div>\n              <div id="umeng-stack-options" class="card" hidden><div class="attachment-mode"><strong>堆栈 TXT 版本</strong><div class="segmented" role="group" aria-label="堆栈 TXT 版本"><button id="umeng-stack-summary" type="button" aria-pressed="true" data-action>精简版</button><button id="umeng-stack-full" type="button" aria-pressed="false" data-action>完整版</button></div></div><p class="hint">精简版优先保留符号化堆栈，最多两种堆栈、每种前 40 行；完整版会上传捕获到的全部堆栈。</p></div>\n              <div id="manual-selector" class="card" hidden><p class="hint">先在网页中选中需要的可见文字，再点击捕获。仅在点击时读取选区，不监听接口或复制整页。</p><div class="row"><button id="capture-selection" type="button">捕获所选文字</button></div></div>\n              <div class="card"><div class="field"><div class="label-row"><label for="capture-title">任务标题草稿</label><button id="reset-page-capture" type="button" class="text-button" hidden>按当前页面重新生成</button></div><input id="capture-title" placeholder="可直接填写，也可选择记录或捕获网页文字"></div><div class="field"><label for="capture-description">任务描述草稿</label><textarea id="capture-description" rows="15" placeholder="可直接填写任务描述；没有关联问题也能进入下一步。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="capture-attachments" class="attachment-list"></div></div></div>\n            </div>\n            <div id="bugdone-capture">\n            <div class="section-intro"><div><div class="eyebrow">BUG CONTEXT</div><h3>确认问题与上下文</h3></div><span id="bug-state" class="badge">等待详情</span></div>\n            <p id="count">等待捕获 · 请打开一个 Bug 的详情</p>\n            <div class="card"><label for="bug">选择 Bug</label><select id="bug" aria-describedby="warning"></select><p id="warning">打开 Bug 详情后，内容会自动同步到这里。</p></div>\n            <div class="card"><div class="attachment-mode"><strong>截图上传版本</strong><div class="segmented" role="group" aria-label="截图上传版本"><button id="bug-image-compressed" type="button" aria-pressed="true" data-action>压缩版</button><button id="bug-image-original" type="button" aria-pressed="false" data-action>原图</button></div></div><p class="hint">压缩版最长边不超过 2200 像素；点击下一步时生成并预览实际要上传的文件。无法压缩时请切换原图。</p></div>\n            <div class="card">\n              <div class="field"><label for="title">任务标题</label><input id="title" placeholder="可直接填写，或捕获 Bug 后自动填入"><p class="hint">已生成 [BugDone] #编号 和末尾查重标记；点击下一步后可编辑，提交时不会改写。</p></div>\n              <div class="field"><label for="share-url">只读分享链接</label><input id="share-url" readonly placeholder="捕获项目 ID 和 Bug ID 后生成"><p class="hint">采用 BugDone 原生分享地址规则，已同步到下方预览。</p></div>\n              <div class="field"><div class="label-row"><label for="description">提交内容预览（可编辑）</label><button id="restore" class="text-button">重新生成</button></div><textarea id="description" rows="13" placeholder="可直接填写任务内容；捕获详情后也会自动生成。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="bug-attachments" class="attachment-list"></div></div>\n            </div>\n            <details class="card"><summary>手动导入 BugDone 响应</summary><p class="hint">自动捕获不可用时，可导入列表或详情接口的响应。</p><textarea id="json" rows="6" aria-label="BugDone 响应 JSON" placeholder="粘贴 Result / ReturnObj 格式 JSON，不要粘贴请求头或 Cookie"></textarea><div class="row"><button id="import" data-action class="secondary">导入响应</button></div></details>\n            </div>\n          </section>\n          <section id="view-multica" role="tabpanel" aria-labelledby="tab-multica" hidden>\n            <div class="card quick-card"><div class="quick-head"><strong>快速创建</strong><button id="new-blank-task" type="button" class="text-button">新建空白任务</button></div><div class="quick-body"><input id="task-title" class="task-title" aria-label="任务标题" placeholder="任务标题"><textarea id="task-description" class="task-description" rows="7" aria-label="任务描述" placeholder="添加描述..."></textarea><div class="quick-source"><strong>🔗 当前浏览页面</strong><span id="task-source">来源将随任务保存</span></div><p id="task-attachment-mode" class="hint" hidden></p><div id="selected-attachments" class="attachment-list" aria-live="polite"></div><details id="source-attachments" class="field" hidden><summary>来源附件 · 查看或手动添加</summary><div id="available-source-attachments" class="attachment-list"></div></details><div class="quick-assignee"><span class="quick-avatar">M</span><span>连接后可选择智能体接收任务</span></div><div class="quick-options"><select id="task-status" aria-label="任务状态"><option value="todo">◯ 待办</option><option value="backlog">待整理</option><option value="in_progress">进行中</option><option value="in_review">待审核</option><option value="done">已完成</option><option value="blocked">已阻塞</option></select><select id="task-priority" aria-label="优先级"><option value="none">－ 无优先级</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="urgent">紧急</option></select><select id="agent" aria-label="处理智能体"><option value="">选择智能体</option></select><select id="task-project" aria-label="项目"><option value="">无项目</option></select><button id="task-more" class="secondary more-button" type="button" aria-label="更多选项">•••</button></div><details id="task-extras" class="quick-dates"><summary>更多选项</summary><div class="task-grid"><div class="field"><label for="task-label">标签</label><select id="task-label"><option value="">无标签</option></select></div><div class="field"><label for="task-start">开始日期</label><input id="task-start" type="date"></div><div class="field"><label for="task-due">截止日期</label><input id="task-due" type="date"></div></div></details></div><div class="quick-foot"><button id="task-attachments" class="text-button" type="button" title="添加本地附件" aria-label="添加本地附件">📎</button><input id="attachment-picker" type="file" multiple hidden><label><input id="agent-task" type="checkbox" checked>智能体任务</label><label><input id="continue-create" type="checkbox">继续创建</label><button id="submit" data-action class="submit">创建任务 ↵</button></div></div>\n          </section>\n          <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>\n            <div class="section-intro settings-heading"><div><div class="eyebrow">PREFERENCES</div><h3>设置</h3><small id="settings-save-state" role="status" aria-live="polite">更改会自动保存</small></div><button id="reset-preferences" class="secondary" type="button" data-action>恢复偏好默认值</button></div>\n            <div class="card settings-category"><div class="settings-group"><h4>基础配置</h4><div class="field"><label for="api">API 服务根地址</label><select id="api"></select><p class="hint">选择官方服务，或添加你自己的 Multica 服务。</p><div id="custom-server-panel" class="custom-server-panel" hidden><label for="custom-api">添加自建服务器</label><div class="inline-control"><input id="custom-api" type="url" placeholder="https://your-multica.example"><button id="add-api" class="secondary">添加</button></div></div></div><div class="field"><label for="token">访问令牌（API Token）</label><input id="token" type="password" autocomplete="off"><p class="hint">用于连接 Multica，自动保存到脚本存储；修改后点击手动连接验证。</p></div><div class="row"><button id="connect" data-action>手动连接 / 刷新</button></div><p class="hint">自建服务器还需允许油猴或 Mac App 网络桥访问。</p></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>任务默认配置</h4><div class="field"><label for="workspace">默认工作区</label><select id="workspace"><option value="">请先连接</option></select><p class="hint">新任务使用这个工作区，可随时切换。</p></div><div class="field"><label for="default-project">默认项目</label><select id="default-project"><option value="">请先连接</option></select><p class="hint">预先填入任务创建页，提交前仍可修改。</p></div><div class="field"><label for="default-agent">默认处理智能体</label><select id="default-agent"><option value="">请先连接</option></select><p class="hint">新任务默认指派给这位智能体。</p></div><div class="field"><label for="default-label">默认标签</label><select id="default-label"><option value="">不指定标签</option></select><p class="hint">新任务默认使用的标签，可留空。</p></div></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>捕获设置</h4>\n<div class="setting-row"><div class="setting-copy"><strong>启用信息捕获</strong><small>暂停自动捕获，保留已有内容与草稿；不改变各站点的启停状态。</small></div><label class="switch setting-control" aria-label="启用信息捕获"><input id="capture-enabled" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n<div class="capture-sites-heading"><strong>站点捕获</strong><p class="hint">与站点配置中的开关共用状态；关闭总开关时，下面的站点不会自动捕获。</p></div><div id="capture-sites"></div>\n<div class="setting-row"><div class="setting-copy"><strong>图片默认版本</strong><small>后续捕获默认使用的图片版本，单次任务仍可切换。</small></div><div class="setting-control segmented" role="group" aria-label="图片默认版本"><button id="capture-image-compressed" type="button">压缩图</button><button id="capture-image-original" type="button">原图</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>日志默认版本</strong><small>后续捕获默认使用的日志版本；仅对支持日志精简的来源生效。</small></div><div class="setting-control segmented" role="group" aria-label="日志默认版本"><button id="capture-log-summary" type="button">精简版</button><button id="capture-log-full" type="button">完整版</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>自动带入捕获附件</strong><small>新草稿自动关联捕获的附件；关闭后仍可在任务页预览并手动添加，已有任务草稿不变。</small></div><label class="switch setting-control" aria-label="自动带入捕获附件"><input id="capture-auto-attachments" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n</div></div><div class="card settings-category"><div class="settings-group"><h4>UI 设置</h4><div class="setting-row"><div class="setting-copy"><strong>语言/Language</strong><small>选择工作台界面语言，立即生效。</small></div><div class="setting-control"><select id="language" aria-label="语言/Language"><option value="en">English</option><option value="zh">中文</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>入口显示范围</strong><small>隐藏入口时，仍可用快捷键或油猴菜单打开工作台。</small></div><div class="setting-control"><select id="entry-visibility" aria-label="入口显示范围"><option value="configured">仅匹配配置的页面（默认）</option><option value="all">所有 HTTPS 网页</option><option value="shortcut">仅快捷键或菜单打开</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>打开／关闭任务面板快捷键</strong><small id="shortcut-description">在当前网页按快捷键打开或关闭面板</small></div><div class="setting-control shortcut-control"><input id="shortcut" type="text" readonly aria-label="当前任务面板快捷键"><button id="edit-shortcut" class="secondary" type="button">修改</button><button id="reset-shortcut" class="secondary" type="button">恢复默认</button></div></div><div class="setting-row"><div class="setting-copy"><strong>主面板显示样式</strong><small>选择工作台以侧边栏或浮窗方式显示</small></div><div class="setting-control segmented" role="group" aria-label="主面板显示样式"><button id="mode-sidebar" type="button" aria-pressed="false">侧边栏</button><button id="mode-floating" type="button" aria-pressed="true">浮窗</button></div></div><div class="setting-row"><div class="setting-copy"><strong>显示抽屉把手</strong><small>仅侧边栏模式生效。打开面板后显示边缘把手，点击可收起或展开。</small></div><label class="switch setting-control" aria-label="显示抽屉把手"><input type="checkbox" id="show-drawer-handle"><span class="switch-track" aria-hidden="true"></span></label></div><div class="setting-row"><div class="setting-copy"><strong>隐藏 BugDone 原有 AI 按钮</strong><small>隐藏页面内置的 AI 入口（openIntelligentTracking）</small></div><label class="switch setting-control" aria-label="隐藏 BugDone 原有 AI 按钮"><input type="checkbox" id="hide-native-ai"><span class="switch-track" aria-hidden="true"></span></label></div></div></div>\n            <p class="version"><span>Issues → Multica · v${SCRIPT_VERSION}</span><a class="repository-link" href="https://github.com/bosong/site-multica-bridge" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看项目" aria-label="在 GitHub 查看 Site Multica Bridge 仓库"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.558 21.923c.563.104.768-.244.768-.542 0-.267-.01-.974-.015-1.913-3.13.68-3.79-1.51-3.79-1.51-.512-1.3-1.25-1.646-1.25-1.646-1.022-.699.078-.685.078-.685 1.13.08 1.725 1.16 1.725 1.16 1.005 1.723 2.637 1.225 3.28.937.102-.728.394-1.225.715-1.507-2.498-.284-5.124-1.25-5.124-5.564 0-1.229.44-2.234 1.159-3.021-.116-.285-.502-1.43.11-2.98 0 0 .944-.302 3.094 1.154A10.79 10.79 0 0 1 12 6.177c.956.005 1.918.13 2.817.38 2.15-1.457 3.092-1.154 3.092-1.154.614 1.55.228 2.695.112 2.98.721.787 1.158 1.792 1.158 3.021 0 4.326-2.63 5.277-5.137 5.556.404.35.765 1.043.765 2.1 0 1.516-.014 2.74-.014 3.112 0 .3.203.65.774.54A11.25 11.25 0 0 0 12 .75Z"/></svg></a></p>\n          </section>\n          <section id="view-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>\n            <div class="section-intro"><div><div class="eyebrow">SOURCE CONFIGURATION</div><h3>站点配置</h3></div></div>\n            <p class="hint profile-intro">用于定义目标网站、适用页面和信息捕获规则，将捕获结果整理为 AI 任务的标题、内容和附件。内置配置可直接使用或调整；新增网站请先选择“新建配置”，再使用模板。</p>\n            <div class="card"><div class="settings-group"><h4>内置站点配置</h4><div class="builtin-grid"><div class="builtin-card"><button id="open-github-profile" type="button" class="builtin-open"><strong>GitHub Issues</strong><small>github.com</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用GitHub Issues站点"><input type="checkbox" id="builtin-enable-github"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-bugdone-profile" type="button" class="builtin-open"><strong>BugDone</strong><small>www.bugdone.cn</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用BugDone站点"><input type="checkbox" id="builtin-enable-bugdone"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-umeng-profile" type="button" class="builtin-open"><strong>友盟 APM</strong><small>apm.umeng.com</small><span id="umeng-profile-state">内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用友盟 APM站点"><input type="checkbox" id="builtin-enable-umeng"><span class="switch-track" aria-hidden="true"></span></label></div></div><p class="hint">导入声明式 JSON 配置，可为 HTTPS 网站指定列表页、详情页、接口和字段映射。配置不会执行网页脚本；保存后当前页面立即应用；其他已打开页面需刷新。</p><div class="field"><label for="profile-list">站点配置</label><select id="profile-list"></select><p class="hint">内置配置也可调整；删除内置覆盖会恢复默认。来源身份与查重键保持稳定，自定义配置保存后手动启用。</p></div><div class="field"><label for="profile-label-mode">此站点的默认标签</label><select id="profile-label-mode"><option value="inherit">继承全局默认标签</option><option value="none">不指定标签</option><option value="fixed">指定标签（绑定当前服务和工作区）</option></select><select id="profile-label-value" hidden aria-label="站点指定标签"></select><p class="hint">进入任务创建页时应用；用户最后的选择优先。指定标签不会跨工作区使用。修改后点击校验并保存。</p></div><div class="field"><div class="profile-json-heading"><label for="profile-json">配置 JSON</label><div class="profile-template-actions"><select id="profile-template-mode" disabled aria-label="新建配置模板类型"><option value="api">接口捕获模板</option><option value="text">文本捕获模板</option><option value="blank">空白填写模板</option></select><button id="use-profile-template" disabled type="button" class="secondary">使用合成模板新建</button></div></div><textarea id="profile-json" rows="8" placeholder="粘贴符合 schemaVersion: 2 的站点配置，不要包含 Token、Cookie 或私密日志"></textarea></div><div class="row"><button id="save-profile" type="button" class="secondary">校验并保存</button><button id="toggle-profile" type="button" class="secondary">启用 / 停用</button><button id="export-profile" type="button" class="secondary">导出配置</button><button id="rollback-profile" type="button" class="secondary">回滚上一版</button><button id="delete-profile" type="button" class="secondary">删除所选配置</button></div><details id="profile-response-test" class="field"><summary>用合成响应试运行字段映射</summary><textarea id="profile-sample" rows="4" placeholder="粘贴不含私密信息的合成响应 JSON；内容不会保存"></textarea><div class="row"><button id="test-profile" type="button" class="secondary">试运行</button></div></details><p id="profile-feedback" class="hint"></p><details id="profile-field-guide" class="field"><summary>配置字段说明与填写规则</summary><dl class="profile-guide">\n<dt>captureMode</dt><dd>api（缺省）接口捕获；text 只在主动捕获时把 pageTitle/pageUrl/selectedText 填入 draft 模板；blank 空白填写。text/blank 可省略 captures、record、dedup，不能声明自动附件或源站动作。</dd><dt>schemaVersion</dt><dd>配置格式版本；支持 1 和 2，新配置使用 2。</dd>\n<dt>id</dt><dd>站点配置唯一标识，使用小写字母、数字和连字符；不能与内置配置重复。</dd>\n<dt>version</dt><dd>此配置的修订号，修改映射时建议递增。</dd>\n<dt>enabled</dt><dd>是否自动捕获；新导入默认停用，核对后在此页启用。</dd>\n<dt>allowedOrigins</dt><dd>允许读取的 HTTPS 站点根地址；不是页面路径，也不包含请求密钥。</dd>\n<dt>pages</dt><dd>浏览器地址规则：kind 为 list 或 detail，path 支持单段 :参数 与 *。页面地址不等于接口地址。</dd>\n<dt>captures</dt><dd>接口规则：id、GET/POST method、同站点 origin、path（可含 :参数）、maxResponseBytes；requestOnPage 可在当前匹配页面主动 GET JSON，可选 requestKeys 用于核对请求身份。</dd>\n<dt>success</dt><dd>可选接口响应成功条件：有限的 JSON path 与 equals 值；若响应没有成功标志可省略。</dd>\n<dt>variants</dt><dd>从响应中提取列表或详情：kind、JSON path、array/object type；列表包装项可用 itemPath 指向实际记录。</dd>\n<dt>record</dt><dd>记录字段路径：scopeId、recordId、title 必填；number、descriptionHtml、descriptionText、sourceUrl 可选。路径支持 $.field.subfield，或按顺序取非空值的路径数组。</dd>\n<dt>draft</dt><dd>任务标题模板 titleTemplate、可选正文模板 descriptionTemplate（支持 description/sourceUrl/shareUrl）；可插入 {{siteId}}、{{scopeId}}、{{recordId}}、{{number}}、{{title}}。</dd>\n<dt>defaultLabel</dt><dd>mode: inherit 继承全局、none 不带标签、fixed 指定标签；fixed 必须同时配置 id、api、workspace。用户在任务创建页可覆盖。</dd><dt>identity</dt><dd>scopeTemplate 校验页面与记录范围，recordParam 校验详情编号，recordFormat 限制编号格式，sourceTemplate 核对规范来源链接。</dd><dt>metadata / presentation</dt><dd>name 显示来源名称；recordLabel 记录选择标题；hideSelectors / drawerSelectors 为简单 ID 或 class 选择器；drawerPaddingSelectors 在抽屉期间保持目标左内边距的正常值，关闭后恢复，用于兼容滚动条补偿。旧内置覆盖会继承此项默认值，显式 [] 可关闭。</dd><dt>links / processors</dt><dd>shareTemplate 生成只读分享链接；stack 中的 maxStacks、maxLines、maxChars 控制精简堆栈。</dd><dt>dedup</dt><dd>来源键模板 keyTemplate，必须包含 {{scopeId}} 和 {{recordId}}，用于跨浏览器查重。</dd>\n<dt>attachments</dt><dd>最多 8 条：kind: text 读取响应文本，需 maxChars（最多 200000）；kind: image-url 读取配置允许的 HTTPS 图片地址。两者均需 id、path、filenameTemplate；items 配置数组内 url/name/filter，allowedOrigins 单独限定下载域，transform 配置图片压缩；提交前可移除。</dd>\n<dt>postActions</dt><dd>可信动作列表。BugDone 支持 bugdone.start-processing，可用 enabled 关闭；仅新建成功执行，复用任务不写回。禁止任意脚本或 POST。</dd>\n</dl></details></div></div>\n          </section>\n          <section id="view-processing" role="tabpanel" aria-labelledby="tab-processing" hidden>\n            <div class="section-intro processing-heading"><div><div class="eyebrow">LOCAL HISTORY</div><h3>处理列表</h3></div><select id="processing-site" class="processing-site-select" aria-label="处理列表站点"></select></div><div class="processing-actions"><button id="refresh-processing" class="text-button" type="button">刷新状态</button><span id="processing-count">共 0 条</span></div>\n            <p id="processing-help" class="hint processing-help">这里记录本浏览器中已提交给 Multica-AI 的 Bug。打开本栏会查询任务状态；删除只移除本地记录，不会删除 Multica 任务。</p><div id="processing-list" aria-describedby="processing-help"></div>\n          </section>\n        </div>\n        <div id="bug-action-bar" class="bug-action-bar"><button id="next" data-action>下一步：AI任务创建 →</button></div>\n        <footer><p id="message" role="status" aria-live="polite">尚未提交 · 请先核对 Bug 详情。</p></footer>\n        <dialog id="reset-preferences-dialog" class="settings-reset-dialog" aria-labelledby="reset-preferences-title"><h3 id="reset-preferences-title">恢复偏好默认值？</h3><p>任务默认配置、图片和日志版本、附件默认关联、界面样式、入口位置和快捷键将恢复默认。</p><p>保留服务器、访问令牌、自建服务器列表、处理列表、站点配置和启停状态、捕获总开关、附件及当前任务草稿。未缓存的默认选项将在下次连接时选择首项。</p><div class="row end"><button id="cancel-reset-preferences" class="secondary" type="button">取消</button><button id="confirm-reset-preferences" type="button" data-action>恢复默认</button></div></dialog>\n        <div id="attachment-preview" class="attachment-preview" hidden role="dialog" aria-modal="true" aria-labelledby="attachment-preview-title"><div class="attachment-preview-card"><div class="attachment-preview-head"><strong id="attachment-preview-title">附件预览</strong><button id="attachment-preview-close" class="icon-button" type="button" aria-label="关闭附件预览">×</button></div><div class="attachment-preview-body"><img id="attachment-preview-image" alt="附件图片" hidden><pre id="attachment-preview-text" hidden></pre></div><a id="attachment-preview-link" class="attachment-preview-link" target="_blank" rel="noopener noreferrer" hidden>打开原始附件 ↗</a></div></div>\n      </section>\n      <div id="success" class="success" popover="manual" hidden role="status" aria-live="polite"><span class="success-mark">✓</span><div><strong>创建成功</strong><span class="success-copy"></span></div></div>\n<button id="drawer-handle" type="button" aria-label="展开工作台" aria-controls="panel" aria-expanded="false" data-open="false" hidden><span class="drawer-handle-surface" aria-hidden="true"><svg viewBox="0 0 16 24" fill="none"><path d="m10 6-6 6 6 6"/></svg></span></button>\n';
 
   // src/ui/template.js
   function createPanelMarkup(version) {
     return "<style>" + styles_default + "</style>" + panel_default.replaceAll("${SCRIPT_VERSION}", version);
   }
   __name(createPanelMarkup, "createPanelMarkup");
+
+  // src/ui/i18n.js
+  var entries = `
+Multica-AI · 未配置|Multica-AI · Not configured
+Issues处理工作台|Issues workspace
+打开 Multica|Open Multica
+刷新连接|Refresh connection
+关闭面板|Close panel
+工作台栏目|Workspace tabs
+信息捕获|Capture
+AI任务创建|Create task
+处理列表|History
+设置|Settings
+站点配置|Site profiles
+自动捕获已暂停，已有内容与草稿仍保留，可继续手动填写或在捕获设置中恢复。|Automatic capture is paused. Existing content and drafts are kept. You can enter details manually or resume capture in Settings.
+待捕获|Ready to capture
+选择崩溃记录|Select crash report
+堆栈 TXT 版本|Stack trace TXT
+精简版|Summary
+完整版|Full
+精简版优先保留符号化堆栈，最多两种堆栈、每种前 40 行；完整版会上传捕获到的全部堆栈。|Summary keeps up to 40 lines from each of two symbolicated stacks. Full uploads every captured stack.
+先在网页中选中需要的可见文字，再点击捕获。仅在点击时读取选区，不监听接口或复制整页。|Select visible text on the page, then click Capture. Only your selection is read when you click.
+捕获所选文字|Capture selection
+任务标题草稿|Draft title
+按当前页面重新生成|Regenerate from page
+可直接填写，也可选择记录或捕获网页文字|Enter a title, select a record, or capture page text
+任务描述草稿|Draft description
+可直接填写任务描述；没有关联问题也能进入下一步。|Enter a description. You can continue without linking an issue.
+已捕获附件 · 点击查看|Captured attachments · click to preview
+确认问题与上下文|Review issue details
+等待详情|Waiting for details
+等待捕获 · 请打开一个 Bug 的详情|Waiting for capture · open a Bug detail page
+选择 Bug|Select Bug
+选择 Issue|Select issue
+选择问题|Select issue
+打开 Bug 详情后，内容会自动同步到这里。|Open a Bug detail page to sync its content here.
+截图上传版本|Screenshot version
+压缩版|Compressed
+原图|Original
+压缩版最长边不超过 2200 像素；点击下一步时生成并预览实际要上传的文件。无法压缩时请切换原图。|Compressed images are at most 2,200 px on the longest side. The upload is prepared and previewed when you continue. Choose Original if compression fails.
+任务标题|Task title
+可直接填写，或捕获 Bug 后自动填入|Enter a title or capture a Bug to fill it in
+已生成 [BugDone] #编号 和末尾查重标记；点击下一步后可编辑，提交时不会改写。|Includes the [BugDone] number and duplicate check marker. You can edit it before submitting.
+只读分享链接|Read-only share link
+捕获项目 ID 和 Bug ID 后生成|Generated after capturing the project and Bug IDs
+采用 BugDone 原生分享地址规则，已同步到下方预览。|Uses the BugDone share URL and appears in the preview below.
+提交内容预览（可编辑）|Task content preview · editable
+重新生成|Regenerate
+可直接填写任务内容；捕获详情后也会自动生成。|Enter task details or capture a Bug to generate them.
+手动导入 BugDone 响应|Import BugDone response
+自动捕获不可用时，可导入列表或详情接口的响应。|If automatic capture is unavailable, import a list or detail API response.
+BugDone 响应 JSON|BugDone response JSON
+粘贴 Result / ReturnObj 格式 JSON，不要粘贴请求头或 Cookie|Paste Result / ReturnObj JSON without request headers or cookies
+导入响应|Import response
+快速创建|Quick create
+新建空白任务|New blank task
+任务描述|Task description
+添加描述...|Add a description...
+🔗 当前浏览页面|🔗 Current page
+来源将随任务保存|The source page will be saved with this task
+来源附件 · 查看或手动添加|Source attachments · preview or add
+连接后可选择智能体接收任务|Connect to assign an agent
+任务状态|Task status
+◯ 待办|◯ To do
+待整理|Backlog
+进行中|In progress
+待审核|In review
+已完成|Done
+已阻塞|Blocked
+优先级|Priority
+－ 无优先级|－ No priority
+低|Low
+中|Medium
+高|High
+紧急|Urgent
+处理智能体|Agent
+选择智能体|Select agent
+项目|Project
+无项目|No project
+更多选项|More options
+标签|Label
+无标签|No label
+开始日期|Start date
+截止日期|Due date
+添加本地附件|Add local attachment
+智能体任务|Agent task
+继续创建|Keep creating
+创建任务 ↵|Create task ↵
+更改会自动保存|Changes are saved automatically
+恢复偏好默认值|Reset preferences
+基础配置|Connection
+API 服务根地址|API base URL
+选择官方服务，或添加你自己的 Multica 服务。|Choose the official service or add your own Multica server.
+添加自建服务器|Add custom server
+添加|Add
+访问令牌（API Token）|API token
+用于连接 Multica，自动保存到脚本存储；修改后点击手动连接验证。|Used to connect to Multica. Saved automatically; click Connect to verify changes.
+手动连接 / 刷新|Connect / refresh
+自建服务器还需允许油猴或 Mac App 网络桥访问。|Custom servers must allow access from Tampermonkey or the Mac app network bridge.
+任务默认配置|Task defaults
+默认工作区|Default workspace
+请先连接|Connect first
+新任务使用这个工作区，可随时切换。|New tasks use this workspace. You can change it anytime.
+默认项目|Default project
+预先填入任务创建页，提交前仍可修改。|Prefilled when creating a task. You can change it before submitting.
+默认处理智能体|Default agent
+新任务默认指派给这位智能体。|New tasks are assigned to this agent by default.
+默认标签|Default label
+不指定标签|No label
+新任务默认使用的标签，可留空。|Applied to new tasks. Leave blank for no label.
+捕获设置|Capture settings
+启用信息捕获|Enable capture
+暂停自动捕获，保留已有内容与草稿；不改变各站点的启停状态。|Pause automatic capture while keeping content and drafts. Site switches stay unchanged.
+站点捕获|Site capture
+与站点配置中的开关共用状态；关闭总开关时，下面的站点不会自动捕获。|Shares switches with Site profiles. Sites do not capture while the main switch is off.
+图片默认版本|Default image version
+后续捕获默认使用的图片版本，单次任务仍可切换。|Used for future captures. You can change it per task.
+压缩图|Compressed
+日志默认版本|Default log version
+后续捕获默认使用的日志版本；仅对支持日志精简的来源生效。|Used for future captures where log summaries are supported.
+自动带入捕获附件|Add captured attachments
+新草稿自动关联捕获的附件；关闭后仍可在任务页预览并手动添加，已有任务草稿不变。|Automatically add captured attachments to new drafts. You can still add them manually.
+UI 设置|Appearance
+语言/Language|语言/Language
+选择工作台界面语言，立即生效。|Choose the workspace language. Changes apply immediately.
+入口显示范围|Launcher visibility
+隐藏入口时，仍可用快捷键或油猴菜单打开工作台。|Use the shortcut or Tampermonkey menu when the launcher is hidden.
+仅匹配配置的页面（默认）|Matching pages (default)
+所有 HTTPS 网页|All HTTPS pages
+仅快捷键或菜单打开|Shortcut or menu only
+打开／关闭任务面板快捷键|Panel shortcut
+在当前网页按快捷键打开或关闭面板|Open or close the panel from the current page
+当前任务面板快捷键|Current panel shortcut
+修改|Change
+恢复默认|Reset
+主面板显示样式|Panel layout
+选择工作台以侧边栏或浮窗方式显示|Choose a sidebar or floating panel.
+侧边栏|Sidebar
+浮窗|Floating
+显示抽屉把手|Show drawer handle
+仅侧边栏模式生效。打开面板后显示边缘把手，点击可收起或展开。|In sidebar mode, show a handle to collapse or expand the panel.
+隐藏 BugDone 原有 AI 按钮|Hide BugDone AI button
+隐藏页面内置的 AI 入口（openIntelligentTracking）|Hide the page's built-in AI button.
+在 GitHub 查看项目|View project on GitHub
+在 GitHub 查看 Site Multica Bridge 仓库|View Site Multica Bridge on GitHub
+用于定义目标网站、适用页面和信息捕获规则，将捕获结果整理为 AI 任务的标题、内容和附件。内置配置可直接使用或调整；新增网站请先选择“新建配置”，再使用模板。|Define sites, pages, and capture rules to turn page content into task details and attachments. Edit a built-in profile or create a new one from a template.
+内置站点配置|Built-in profiles
+内置 · 已启用 · 查看规则|Built-in · Enabled · View rules
+友盟 APM|Umeng APM
+启用BugDone站点|Enable BugDone
+启用友盟 APM站点|Enable Umeng APM
+启用GitHub Issues站点|Enable GitHub Issues
+导入声明式 JSON 配置，可为 HTTPS 网站指定列表页、详情页、接口和字段映射。配置不会执行网页脚本；保存后当前页面立即应用；其他已打开页面需刷新。|Import JSON rules for HTTPS pages, APIs, and fields. Profiles do not run page scripts. Changes apply here immediately; refresh other open tabs.
+内置配置也可调整；删除内置覆盖会恢复默认。来源身份与查重键保持稳定，自定义配置保存后手动启用。|You can edit built-in profiles. Removing an override restores its default. Enable custom profiles after saving.
+此站点的默认标签|Default label for this site
+继承全局默认标签|Use global default
+指定标签（绑定当前服务和工作区）|Choose a label for this workspace
+站点指定标签|Site label
+进入任务创建页时应用；用户最后的选择优先。指定标签不会跨工作区使用。修改后点击校验并保存。|Applied when creating a task. Your final selection takes priority. Save changes after editing.
+配置 JSON|Profile JSON
+新建配置模板类型|New profile template
+接口捕获模板|API capture template
+文本捕获模板|Text capture template
+空白填写模板|Blank task template
+使用合成模板新建|Use sample template
+粘贴符合 schemaVersion: 2 的站点配置，不要包含 Token、Cookie 或私密日志|Paste a schemaVersion: 2 profile without tokens, cookies, or private logs
+校验并保存|Validate and save
+启用 / 停用|Enable / disable
+导出配置|Export profile
+回滚上一版|Restore previous version
+删除所选配置|Delete selected profile
+用合成响应试运行字段映射|Test field mapping with sample data
+粘贴不含私密信息的合成响应 JSON；内容不会保存|Paste sample response JSON without private data; it will not be saved
+试运行|Test
+配置字段说明与填写规则|Profile field guide
+处理列表站点|History site
+刷新状态|Refresh status
+共 0 条|0 records
+这里记录本浏览器中已提交给 Multica-AI 的 Bug。打开本栏会查询任务状态；删除只移除本地记录，不会删除 Multica 任务。|Tasks submitted from this browser appear here. Opening History checks their status. Deleting a record does not delete its Multica task.
+下一步：AI任务创建 →|Next: Create task →
+尚未提交 · 请先核对 Bug 详情。|Not submitted · review the Bug details first.
+恢复偏好默认值？|Reset preferences?
+任务默认配置、图片和日志版本、附件默认关联、界面样式、入口位置和快捷键将恢复默认。|Task defaults, attachment options, layout, launcher position, and shortcut will be reset.
+保留服务器、访问令牌、自建服务器列表、处理列表、站点配置和启停状态、捕获总开关、附件及当前任务草稿。未缓存的默认选项将在下次连接时选择首项。|Connection details, history, site profiles, capture switch, attachments, and your current draft will be kept.
+取消|Cancel
+附件预览|Attachment preview
+附件图片|Attachment image
+关闭附件预览|Close attachment preview
+打开原始附件 ↗|Open original attachment ↗
+创建成功|Task created
+展开工作台|Expand workspace
+关闭工作台|Collapse workspace
+未配置|Not configured
+连接中|Connecting
+已连接|Connected
+连接失败|Connection failed
+待连接|Ready to connect
+正在保存…|Saving…
+已保存|Saved
+保存失败，请重试|Save failed. Try again.
+仅保存在当前页面|Saved for this page only
+已保存到当前会话|Saved for this session
+内置|Built-in
+自定义|Custom
+已启用|Enabled
+已停用|Disabled
+查看规则|View rules
+新建配置|New profile
+选择标签|Select label
+手动捕获|Manual capture
+删除|Delete
+全部站点|All sites
+未识别来源|Unknown source
+下一步|Next
+`;
+  var translations = Object.fromEntries(entries.trim().split("\n").map((line) => {
+    const index = line.indexOf("|");
+    return [line.slice(0, index), line.slice(index + 1)];
+  }));
+  var moreEntries = `
+将模板填入新配置 JSON|Fill the new profile JSON with a template
+仅在选择“新建配置”时可使用模板|Available only when New profile is selected
+请先填写有效的配置 JSON|Enter valid profile JSON first
+自动捕获已恢复。|Automatic capture resumed.
+自动捕获已暂停，已有内容与草稿仍保留。|Automatic capture paused. Existing content and drafts are kept.
+附件默认设置已保存，仅影响后续新草稿。|Attachment default saved for new drafts.
+版本默认值已保存，当前记录和任务中的版本选择保持不变。|Format default saved. Current record and task choices are unchanged.
+配置已保存；当前页面已重载捕获规则。|Profile saved. Capture rules reloaded for this page.
+请先保存配置|Save the profile first
+捕获配置已立即启用或停用。|Capture profile updated immediately.
+没有可回滚的上一版|No previous version is available
+已恢复上一版配置并重载。|Previous profile restored and reloaded.
+请先选择已保存配置|Select a saved profile first
+请先选择配置|Select a profile first
+已恢复内置配置|Built-in profile restored
+配置已删除并停止捕获|Profile deleted and capture stopped
+入口显示范围已保存；快捷键仍可打开工作台。|Launcher visibility saved. The shortcut still opens the workspace.
+已作为手动草稿进入任务创建；仅对本次草稿防重复，不自动修改源站问题状态。|Manual draft opened. Duplicate checking applies to this draft only; the source issue is unchanged.
+正在生成压缩截图，请稍候…|Preparing compressed screenshots…
+请先捕获一条记录或选取网页文字。|Capture a record or select page text first.
+已新建空白任务；没有稳定来源 ID，仅对本次草稿防重复。|Blank task created. Duplicate checking applies to this draft only.
+快捷键已恢复默认。|Shortcut reset.
+每个附件须为 1 字节至 20 MiB。|Each attachment must be between 1 byte and 20 MiB.
+已按当前页面重新生成草稿。|Draft regenerated from the current page.
+当前桥接只支持智能体任务。|This bridge supports agent tasks only.
+自建服务已添加并保存，请手动连接。|Custom server saved. Connect to verify it.
+手动填写|Manual entry
+可直接填写标题和描述；下一步按手动草稿处理。|Enter a title and description to continue with a manual draft.
+默认处理智能体已保存。|Default agent saved.
+默认处理智能体保存失败。|Could not save the default agent.
+默认工作区已清空并保存。|Default workspace cleared and saved.
+已切换工作区，相关选项已更新。|Workspace changed. Related options updated.
+默认项目已保存。|Default project saved.
+默认项目保存失败。|Could not save the default project.
+默认标签已保存。|Default label saved.
+默认标签保存失败。|Could not save the default label.
+已隐藏 BugDone 原有 AI 按钮。|Built-in BugDone AI button hidden.
+已显示 BugDone 原有 AI 按钮。|Built-in BugDone AI button shown.
+AI 按钮显示设置保存失败。|Could not save AI button visibility.
+已启用抽屉把手，仅侧边栏模式生效。|Drawer handle enabled in sidebar mode.
+已隐藏抽屉把手。|Drawer handle hidden.
+抽屉把手设置保存失败，请重试。|Could not save drawer handle setting. Try again.
+主面板显示样式保存失败。|Could not save panel layout.
+偏好已恢复默认；连接配置和用户数据已保留。|Preferences reset. Connection details and user data were kept.
+未找到有效的 BugDone Bug 数据|No valid BugDone data found
+响应已导入，请选择 Bug 核对预览。|Response imported. Select a Bug to review.
+当前环境未能安装自动捕获。可在“Bug 详情”中使用“手动导入 BugDone 响应”继续操作。|Automatic capture is unavailable here. Use Import BugDone response to continue.
+当前使用网页本地存储保存配置和处理列表。|Settings and history are stored in this website's local storage.
+浏览器存储不可用，请允许当前网站保存数据后刷新。|Browser storage is unavailable. Allow this site to save data, then reload.
+空白填写|Blank entry
+文本模板|Text template
+网页内容选取|Select page text
+按文本模板组合页面标题、地址和主动选取的文字；不监听接口。|Build a draft from the page title, URL, and selected text. No API traffic is observed.
+此站点使用空白填写；补充标题和内容后即可进入下一步。|Enter a title and description to continue with this blank profile.
+按站点配置读取列表和详情；核对内容与附件后创建任务。|Read lists and details using this site profile. Review content and attachments before creating a task.
+选取网页可见文字后创建通用 AI 任务。|Select visible page text to create a task.
+选择记录|Select record
+不关联问题 · 手动填写|No linked issue · enter manually
+等待接口响应|Waiting for API response
+详情已捕获|Details captured
+仅列表摘要|List summary only
+已选取|Selection captured
+图片无法加载，可尝试打开原始附件。|Could not load the image. Try opening the original attachment.
+正在读取文本…|Reading text…
+无法在面板内读取此文本附件。可尝试打开原始附件。|Could not read this text attachment here. Try opening the original.
+此文件格式暂不支持面板内预览，可打开原始附件。|Preview unavailable for this file. Open the original attachment.
+此附件无法预览。|This attachment cannot be previewed.
+原图 · 切换压缩|Original · use compressed
+压缩 · 切换原图|Compressed · use original
+已添加来源附件，提交任务时上传。|Source attachment added. It will upload when you submit.
+详情已就绪|Details ready
+已保存 ·|Saved ·
+已捕获详情|Details captured
+请打开崩溃详情|Open the crash details
+仅捕获列表摘要，请进入详情页面|Only a list summary was captured. Open the detail page.
+已捕获所选文字；请核对并进入 AI 任务创建。|Selection captured. Review it and continue to Create task.
+仅捕获列表：请先打开此 Bug 的详情，待出现“✓详情”后提交。|Only the list was captured. Open this Bug's details before submitting.
+已捕获详情。提交时会先上传截图到 Multica，再创建并指派任务。|Details captured. Screenshots will upload before the task is created and assigned.
+先读取智能体|Load agents first
+未设置默认智能体|No default agent selected
+Multica 官方 · https://api.multica.ai|Multica official · https://api.multica.ai
+选择 API 服务|Select API service
+不指定项目|No project
+选择工作区|Select workspace
+连接成功，但此账号没有可用工作区|Connected, but this account has no available workspaces.
+任务草稿只有列表摘要，请先打开详情并重新进入任务创建|This draft contains only a list summary. Open the details and start task creation again.
+已找到并复用已有任务，未重复创建|Existing task reused. No duplicate was created.
+任务已创建并指派|Task created and assigned
+复用任务未带当前所选标签，请在 Multica 中添加。|The reused task does not have the selected label. Add it in Multica.
+创建响应未包含所选标签，请在 Multica 中核对。|The selected label was missing from the response. Check it in Multica.
+BugDone 状态已确认为「处理中」。|BugDone status confirmed as In progress.
+处理中|In progress
+待办|To do
+未知|Unknown
+提交时间未知|Submission time unavailable
+请先选择工作区|Select a workspace first
+智能体选择保存失败|Could not save agent selection
+请按快捷键…|Press a shortcut…
+最多保存 20 个站点配置|You can save up to 20 site profiles.
+配置文件不得超过 80 KB|Profile JSON must be under 80 KB.
+接口响应上限或字段规则已改变|Response limit or field rules changed
+不能修改已有配置 ID；请使用新建配置|A saved profile ID cannot be changed. Create a new profile.
+响应样本超过 4 MB|Sample response exceeds 4 MB.
+缺少有效来源身份，请重新打开 BugDone 详情|Source identity is missing. Reopen the BugDone details.
+API 地址请填写服务根地址，例如 https://api.multica.ai|Enter an API base URL such as https://api.multica.ai.
+API 地址请填写服务根地址|Enter the API base URL.
+远程 API 必须使用 HTTPS|Remote APIs must use HTTPS.
+请填写 Token 和工作区完整 UUID|Enter a token and full workspace UUID.
+Multica 项目 ID 必须是完整 UUID|The Multica project ID must be a full UUID.
+请填写访问令牌|Enter an API token.
+工作区 ID 必须是完整 UUID，或留空|Enter a full workspace UUID or leave it blank.
+项目 ID 必须是完整 UUID，或留空|Enter a full project UUID or leave it blank.
+标题和描述不能为空|Enter a title and description.
+请选择处理智能体|Select an agent.
+截止日期不能早于开始日期|Due date cannot be before start date.
+查询已有任务失败；已停止创建以防重复|Could not check existing tasks. Creation stopped to avoid a duplicate.
+搜索结果过多，无法确认是否重复；请人工核对|Too many search results to confirm uniqueness. Check in Multica.
+任务响应 ID 不匹配|Task response ID does not match.
+已有本地关联，但任务暂时无法核验；请检查权限、归档或标题修改，已停止重复创建|A locally linked task could not be verified. Check access, archive status, or title changes in Multica.
+上次提交结果未确认，当前搜索仍未找到任务。请在 Multica 人工核对；脚本不会自动再次创建。|The previous submission is unconfirmed and search found no task. Check Multica before trying again.
+缺少稳定来源键，不能执行自动查重创建|A stable source key is required for duplicate checking.
+标题或描述缺少来源标记，无法可靠查重；请在信息捕获中重新生成|The source marker is missing from the title or description. Regenerate it in Capture.
+本地关联任务无法核验；已停止重复创建|The locally linked task could not be verified. Creation stopped.
+上次提交结果未确认；请先在 Multica 核对，脚本不会自动重发|The previous submission is unconfirmed. Check Multica; the script will not resubmit automatically.
+手动草稿缺少本次捕获标识|This manual draft is missing its capture ID.
+本次手动草稿的已提交任务暂时无法核验；已停止重复创建|The submitted task for this draft could not be verified. Creation stopped.
+本次手动草稿的提交结果未确认；请先在 Multica 核对|Submission for this draft is unconfirmed. Check Multica first.
+任务标题缺少 BugDone 查重标记，请在信息捕获中重新生成|The BugDone duplicate marker is missing. Regenerate the title in Capture.
+响应不是有效 JSON，请检查 BugDone 登录状态|Invalid JSON response. Check your BugDone sign-in.
+BugDone 请求超时，状态可能已改变，请刷新确认|BugDone request timed out. Refresh to confirm the status.
+API 发生跨域跳转，已停止|API redirected to another origin. Request stopped.
+＋ 添加自建服务器|＋ Add custom server
+正在连接并读取工作区…|Connecting and loading workspaces…
+连接已验证，已恢复本地选项；需要更新时点击刷新。|Connection verified. Saved options restored. Refresh to update them.
+正在检查重复任务，确认不存在后上传附件并创建…|Checking for duplicates before uploading attachments and creating the task…
+切换处理列表站点|Switch history site
+此站点暂无处理记录，可切换其他站点或全部站点查看。|No history for this site. Choose another site or All sites.
+任务 ID 未返回|Task ID unavailable
+未命名任务|Untitled task
+Multica 状态：待查询|Multica status: Not checked
+去详情页>|Open source >
+打开关联的原始问题详情页|Open the linked source detail page
+旧记录未保存来源链接，且无法从来源标识恢复|The source link cannot be recovered for this older record
+已从本地处理列表删除；不会删除 Multica 中的任务。|Local history record deleted. The Multica task remains.
+Multica 状态：未找到对应任务|Multica status: Task not found
+Multica 状态：请切换到提交时的服务和工作区|Multica status: Switch to the original server and workspace
+Multica 状态：请先完成 API 和工作区配置|Multica status: Configure API and workspace first
+Multica 状态：查询中…|Multica status: Checking…
+请稍后重试|Try again later
+api（缺省）接口捕获；text 只在主动捕获时把 pageTitle/pageUrl/selectedText 填入 draft 模板；blank 空白填写。text/blank 可省略 captures、record、dedup，不能声明自动附件或源站动作。|api captures responses by default. text uses the page title, URL, and selected text on request. blank starts with an empty draft. text and blank may omit capture fields and cannot define automatic attachments or source actions.
+配置格式版本；支持 1 和 2，新配置使用 2。|Profile schema version. Versions 1 and 2 are supported; use 2 for new profiles.
+站点配置唯一标识，使用小写字母、数字和连字符；不能与内置配置重复。|Unique site profile ID using lowercase letters, numbers, and hyphens. It must not duplicate a built-in ID.
+此配置的修订号，修改映射时建议递增。|Profile revision number. Increase it when changing mappings.
+是否自动捕获；新导入默认停用，核对后在此页启用。|Whether to capture automatically. New imports are disabled until reviewed.
+允许读取的 HTTPS 站点根地址；不是页面路径，也不包含请求密钥。|Allowed HTTPS origins, without page paths or request secrets.
+浏览器地址规则：kind 为 list 或 detail，path 支持单段 :参数 与 *。页面地址不等于接口地址。|Page URL rules: kind is list or detail; path supports one-segment :parameters and *. Page URLs differ from API URLs.
+接口规则：id、GET/POST method、同站点 origin、path（可含 :参数）、maxResponseBytes；requestOnPage 可在当前匹配页面主动 GET JSON，可选 requestKeys 用于核对请求身份。|API rules define id, GET/POST method, same-site origin, path, and maxResponseBytes. requestOnPage may GET JSON on a matching page; requestKeys can verify request identity.
+可选接口响应成功条件：有限的 JSON path 与 equals 值；若响应没有成功标志可省略。|Optional success condition using a limited JSON path and equals value.
+从响应中提取列表或详情：kind、JSON path、array/object type；列表包装项可用 itemPath 指向实际记录。|Extract list or detail data using kind, JSON path, and array/object type. itemPath can point to a nested record.
+记录字段路径：scopeId、recordId、title 必填；number、descriptionHtml、descriptionText、sourceUrl 可选。路径支持 $.field.subfield，或按顺序取非空值的路径数组。|Record paths require scopeId, recordId, and title. Other fields are optional. Use $.field.subfield or an ordered list of fallback paths.
+任务标题模板 titleTemplate、可选正文模板 descriptionTemplate（支持 description/sourceUrl/shareUrl）；可插入 {{siteId}}、{{scopeId}}、{{recordId}}、{{number}}、{{title}}。|Task titleTemplate and optional descriptionTemplate support source fields and listed identity placeholders.
+mode: inherit 继承全局、none 不带标签、fixed 指定标签；fixed 必须同时配置 id、api、workspace。用户在任务创建页可覆盖。|Label mode: inherit uses the global default, none omits a label, and fixed specifies one. fixed requires id, api, and workspace. Users can override it per task.
+scopeTemplate 校验页面与记录范围，recordParam 校验详情编号，recordFormat 限制编号格式，sourceTemplate 核对规范来源链接。|scopeTemplate checks page and record scope; recordParam checks the detail number; recordFormat and sourceTemplate validate the number and source URL.
+name 显示来源名称；recordLabel 记录选择标题；hideSelectors / drawerSelectors 为简单 ID 或 class 选择器；drawerPaddingSelectors 在抽屉期间保持目标左内边距的正常值，关闭后恢复，用于兼容滚动条补偿。旧内置覆盖会继承此项默认值，显式 [] 可关闭。|name is the source label; recordLabel labels the record picker. Selector fields control elements and sidebar spacing. Old built-in overrides inherit default padding selectors; [] disables them.
+shareTemplate 生成只读分享链接；stack 中的 maxStacks、maxLines、maxChars 控制精简堆栈。|shareTemplate creates a read-only share link. stack limits the summary with maxStacks, maxLines, and maxChars.
+来源键模板 keyTemplate，必须包含 {{scopeId}} 和 {{recordId}}，用于跨浏览器查重。|keyTemplate is the stable source key for duplicate checks and must include scopeId and recordId.
+最多 8 条：kind: text 读取响应文本，需 maxChars（最多 200000）；kind: image-url 读取配置允许的 HTTPS 图片地址。两者均需 id、path、filenameTemplate；items 配置数组内 url/name/filter，allowedOrigins 单独限定下载域，transform 配置图片压缩；提交前可移除。|Up to eight attachments: text reads response text with maxChars; image-url reads allowed HTTPS images. Each needs id, path, and filenameTemplate. items and allowedOrigins control arrays and download hosts. Attachments can be removed before submission.
+可信动作列表。BugDone 支持 bugdone.start-processing，可用 enabled 关闭；仅新建成功执行，复用任务不写回。禁止任意脚本或 POST。|Trusted post-creation actions. BugDone supports bugdone.start-processing after a new task succeeds. Disable it with enabled. Reused tasks do not write back. Arbitrary scripts and POST are forbidden.
+`;
+  Object.assign(translations, Object.fromEntries(moreEntries.trim().split("\n").map((line) => {
+    const index = line.indexOf("|");
+    return [line.slice(0, index), line.slice(index + 1)];
+  })));
+  function normalizeLanguage(value) {
+    return value === "zh" ? "zh" : "en";
+  }
+  __name(normalizeLanguage, "normalizeLanguage");
+  function isDefaultProfileText(profile, defaults, field) {
+    const base = defaults.find((item) => item.id === profile?.id);
+    if (!base) return false;
+    return field === "name" ? profile.metadata?.name === base.metadata?.name : field === "recordLabel" && profile.presentation?.recordLabel === base.presentation?.recordLabel;
+  }
+  __name(isDefaultProfileText, "isDefaultProfileText");
+  function translate(value, language = "en") {
+    if (language === "zh" || typeof value !== "string") return value;
+    const match = value.match(/^(\s*)(.*?)(\s*)$/s);
+    const body = match[2];
+    if (translations[body]) return match[1] + translations[body] + match[3];
+    const created = body.match(/^(已找到并复用已有任务，未重复创建|任务已创建并指派)：([^\n]*)\n任务 ID：([^\n]*)([\s\S]*)$/);
+    if (created) return match[1] + `${translations[created[1]]}: ${created[2]}
+Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? translate(line, "en") : line).join("\n")}` + match[3];
+    const count = body.match(/^共 (\d+) 条$/);
+    if (count) return match[1] + `${count[1]} records` + match[3];
+    const badge = body.match(/^Multica-AI · (未配置|连接中|已连接|连接失败|待连接)$/);
+    if (badge) return match[1] + `Multica-AI · ${translations[badge[1]]}` + match[3];
+    const profile = body.match(/^内置 · (已启用|已停用) · 查看规则$/);
+    if (profile) return match[1] + `Built-in · ${translations[profile[1]]} · View rules` + match[3];
+    const dynamic = [
+      [/^(未配置|连接中|已连接|连接失败|待连接) · 脚本 v(.+)；点击查看详情$/, (m) => `${translations[m[1]]} · Script v${m[2]}; click for details`],
+      [/^启用(.+)捕获$/, (m) => `Enable ${m[1] === "友盟 APM" ? "Umeng APM" : m[1]} capture`],
+      [/^(.+) · 保存后立即应用。来源身份与查重键不可改；回滚可恢复上一版。$/, (m) => `${m[1]} · Changes apply when saved. Source identity and duplicate key cannot change. Restore the previous version if needed.`],
+      [/^已保存并应用。读取规则变更：(.+)。请核对后启用。$/, (m) => `Saved. Capture rules changed: ${m[1].split("；").map((part) => part.replace(/^站点 /, "Site ").replace(/^页面 /, "Page ").replace(/^接口 /, "API ").replace("接口响应上限或字段规则已改变", translations["接口响应上限或字段规则已改变"])).join("; ")}. Review before enabling.`],
+      [/^已保存并应用。$/, () => `Saved and applied.`],
+      [/^试运行 (.+)：匹配 (\d+) 条，有效 (\d+) 条，详情 (\d+) 条，缺少身份 (\d+) 条。样本未保存。$/, (m) => `Test ${m[1]}: ${m[2]} matched, ${m[3]} valid, ${m[4]} details, ${m[5]} missing identity. Sample not saved.`],
+      [/^在当前网页按 (.+) 打开或关闭面板$/, (m) => `Press ${m[1]} on this page to open or close the panel`],
+      [/^友盟堆栈：(精简版|完整版) TXT$/, (m) => `Umeng stack: ${translations[m[1]]} TXT`],
+      [/^BugDone 截图：(压缩版|原图)$/, (m) => `BugDone screenshot: ${translations[m[1]]}`],
+      [/^友盟已加载 (\d+)\/(\d+) 条日志详情；未打开的明细不会包含在任务中。$/, (m) => `Loaded ${m[1]}/${m[2]} Umeng log details. Unopened details will not be included.`],
+      [/^快捷键已保存：(.+)$/, (m) => `Shortcut saved: ${m[1]}`],
+      [/^已切换为(侧边栏|浮窗)模式。$/, (m) => `Switched to ${translations[m[1]]} mode.`],
+      [/^连接成功，已读取 (\d+) 个工作区及当前工作区的选项。$/, (m) => `Connected. Loaded ${m[1]} workspaces and options for the current workspace.`],
+      [/^当前 (\d+) 条 · 总计 (\d+)\/100$/, (m) => `${m[1]} shown · ${m[2]}/100 total`],
+      [/^已保存的智能体 · (.+)$/, (m) => `Saved agent · ${m[1]}`],
+      [/^已保存 · (.+)$/, (m) => `Saved · ${m[1]}`],
+      [/^(.+)（(\d+)）$/, (m) => `${m[1] === "全部站点" ? "All sites" : m[1] === "未识别来源" ? "Unknown source" : m[1]} (${m[2]})`],
+      [/^Multica 状态：查询失败（(.+)）$/, (m) => `Multica status: Check failed (${translations[m[1]] || m[1]})`],
+      [/^Multica 状态：(.+)（提交时）$/, (m) => `Multica status: ${translations[m[1]] || m[1]} (at submission)`],
+      [/^Multica 状态：(.+)$/, (m) => `Multica status: ${translations[m[1]] || m[1]}`],
+      [/^(.+) · 提交于 (.+?)( · .+)?$/, (m) => `${m[1] === "手动捕获" ? "Manual capture" : m[1]} · Submitted ${m[2]}${m[3] || ""}`],
+      [/^提交于 (.+)$/, (m) => `Submitted ${m[1]}`],
+      [/^接口捕获失败：(.+)$/, (m) => `API capture failed: ${translations[m[1]] || m[1]}`],
+      [/^可能重复：本地处理列表已有相同网页和选取内容（(.+)）。请核对后再创建。$/, (m) => `Possible duplicate: this page and selection are already in local history (${m[1]}). Review before creating.`],
+      [/^原始记录有 (\d+) 个附件，目前仅捕获 (\d+) 个；请核对附件是否完整。$/, (m) => `The source has ${m[1]} attachments, but only ${m[2]} were captured. Check that none are missing.`],
+      [/^连接验证失败（HTTP (\d+)），请检查地址和令牌$/, (m) => `Connection verification failed (HTTP ${m[1]}). Check the server and token.`],
+      [/^连接失败（HTTP (\d+)），请检查地址和令牌$/, (m) => `Connection failed (HTTP ${m[1]}). Check the server and token.`],
+      [/^读取 (.+) 列表失败：响应结构不受支持$/, (m) => `Could not load ${m[1]}: unsupported response format.`],
+      [/^读取(.+)失败（HTTP (\d+)）$/, (m) => `Could not load ${m[1]} (HTTP ${m[2]}).`],
+      [/^任务状态查询失败（HTTP (\d+)）$/, (m) => `Could not check task status (HTTP ${m[1]}).`],
+      [/^创建未确认（HTTP (\d+)）：(.+)$/, (m) => `Task creation is unconfirmed (HTTP ${m[1]}): ${translations[m[2]] || m[2]}`],
+      [/^创建未确认（HTTP (\d+)）；请在 Multica 核对后再操作$/, (m) => `Task creation is unconfirmed (HTTP ${m[1]}). Check Multica before trying again.`],
+      [/^(查看|添加|移除) (.+)$/, (m) => `${{ 查看: "View", 添加: "Add", 移除: "Remove" }[m[1]]} ${m[2]}`],
+      [/^BugDone 状态同步未确认：(.+)。Multica 任务已创建，请到 BugDone 核对。$/, (m) => `BugDone status update unconfirmed: ${m[1]}. The Multica task was created; check BugDone.`],
+      [/^BugDone 当前为「(.+)」，未自动修改。$/, (m) => `BugDone status is ${translations[m[1]] || m[1]}; no automatic change was made.`],
+      [/^#(.+) ✓详情 (.*)$/, (m) => `#${m[1]} ✓ Details ${m[2].replace("· 已提交 Multica-AI 处理 ·", "· Submitted to Multica-AI ·")}`],
+      [/^#(.+) 列表 (.*)$/, (m) => `#${m[1]} List ${m[2].replace("· 已提交 Multica-AI 处理 ·", "· Submitted to Multica-AI ·")}`],
+      [/^已捕获 (\d+) 个 Bug · (\d+) 个详情$/, (m) => `${m[1]} Bugs captured · ${m[2]} with details`],
+      [/^(已捕获详情|请打开崩溃详情) · 行为日志 (\d+) 条 · 堆栈 (\d+) 份(.*)$/, (m) => `${translations[m[1]]} · ${m[2]} behavior logs · ${m[3]} stacks${m[4] ? m[4].replace(/尚未捕获错误明细列表/, "error detail list not captured").replace(/明细列表 (\d+)\/(\d+)，已加载详情 (\d+)\/(\d+)（点击其他明细以继续捕获）/, (_, a, b, c, d) => `detail list ${a}/${b}, loaded ${c}/${d} (open more details to capture them)`) : ""}`],
+      [/^(已捕获详情|仅捕获列表摘要，请进入详情页面) · (.+) · 文本附件 (\d+) 份(.*)$/, (m) => `${translations[m[1]]} · ${m[2]} · ${m[3]} text attachments${m[4]}`],
+      [/^(内置|自定义) · (.+) · (.+) · (已启用|已停用)$/, (m) => `${translations[m[1]]} · ${m[1] === "内置" && m[2] === "友盟 APM" ? "Umeng APM" : m[2]} · ${m[3]} · ${translations[m[4]]}`]
+    ];
+    for (const [pattern, format] of dynamic) {
+      const found = body.match(pattern);
+      if (found) return match[1] + format(found) + match[3];
+    }
+    return value;
+  }
+  __name(translate, "translate");
+  function createLocalizer(root, initialLanguage = "en") {
+    let language = normalizeLanguage(initialLanguage);
+    const originalText = /* @__PURE__ */ new WeakMap(), originalAttrs = /* @__PURE__ */ new WeakMap(), lastText = /* @__PURE__ */ new WeakMap(), lastAttrs = /* @__PURE__ */ new WeakMap();
+    const attributes = ["aria-label", "title", "placeholder", "alt"];
+    const skip = /* @__PURE__ */ __name((element) => element?.closest?.("[data-i18n-ignore],style,svg,textarea,pre,code,.processing-title,.processing-identifier,#profile-json,#profile-sample,#json,#capture-description,#description,#task-description"), "skip");
+    function translateNode(node) {
+      if (node.nodeType === 3) {
+        if (skip(node.parentElement)) return;
+        const current = node.nodeValue;
+        if (current !== lastText.get(node)) originalText.set(node, current);
+        const next = translate(originalText.get(node) ?? current, language);
+        lastText.set(node, next);
+        if (current !== next) node.nodeValue = next;
+        return;
+      }
+      if (node.nodeType !== 1 && node.nodeType !== 11) return;
+      if (node.nodeType === 1 && skip(node) && node.tagName !== "TEXTAREA") return;
+      for (const attr of node.nodeType === 1 ? attributes : []) {
+        if (!node.hasAttribute(attr)) continue;
+        const current = node.getAttribute(attr), previous = lastAttrs.get(node)?.[attr];
+        if (current !== previous) originalAttrs.set(node, { ...originalAttrs.get(node), [attr]: current });
+        const next = translate(originalAttrs.get(node)?.[attr] ?? current, language);
+        lastAttrs.set(node, { ...lastAttrs.get(node), [attr]: next });
+        if (current !== next) node.setAttribute(attr, next);
+      }
+      if (node.nodeType === 1 && skip(node)) return;
+      for (const child of node.childNodes) translateNode(child);
+    }
+    __name(translateNode, "translateNode");
+    let queued = false;
+    const observer = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        translateNode(root);
+      });
+    });
+    translateNode(root);
+    observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: attributes });
+    return { setLanguage(next) {
+      language = normalizeLanguage(next);
+      translateNode(root);
+    }, getLanguage() {
+      return language;
+    }, disconnect() {
+      observer.disconnect();
+    } };
+  }
+  __name(createLocalizer, "createLocalizer");
 
   // .generated/version.js
   var SCRIPT_VERSION = "3.0.3";
@@ -1928,6 +2454,16 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
       document.documentElement.setAttribute("data-bugdone-multica-started", ctx.SCRIPT_VERSION);
       ctx.watchNativeAI();
       ctx.root.innerHTML = createPanelMarkup(SCRIPT_VERSION);
+      const localizer = createLocalizer(ctx.root, ctx.readValue("language", "en"));
+      ctx.$("language").value = localizer.getLanguage();
+      ctx.$("language").onchange = () => ctx.run(() => {
+        const language = ctx.$("language").value;
+        ctx.writeValue("language", language);
+        localizer.setLanguage(language);
+        ctx.updateMenuLanguage(language);
+        ctx.renderProcessing();
+        ctx.message(language === "zh" ? "语言已切换为中文。" : "Language changed to English.", "success");
+      });
       ctx.renderServers();
       const renderCaptureSettings = /* @__PURE__ */ __name(() => {
         ctx.$("capture-enabled").checked = ctx.config.captureEnabled !== false;
@@ -1948,6 +2484,7 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
           copy.className = "setting-copy";
           const title = document.createElement("strong");
           title.textContent = profile.metadata?.name || profile.id;
+          if (!isDefaultProfileText(profile, BUILTIN_PROFILES, "name")) title.dataset.i18nIgnore = "";
           const description = document.createElement("small");
           description.textContent = profile.allowedOrigins.map((url) => new URL(url).hostname).join("、");
           copy.append(title, description);
@@ -1981,7 +2518,7 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
       }, "renderCaptureSettings");
       const selectedProfileId = /* @__PURE__ */ __name(() => ctx.$("profile-list").value.replace(/^builtin:/, ""), "selectedProfileId");
       const selectedProfile = /* @__PURE__ */ __name(() => ctx.profileRegistry().find((p) => p.id === selectedProfileId()), "selectedProfile");
-      const renderProfileList = /* @__PURE__ */ __name((selected = "builtin:bugdone") => {
+      const renderProfileList = /* @__PURE__ */ __name((selected = "builtin:github-issues") => {
         const list = ctx.$("profile-list");
         list.replaceChildren();
         for (const profile of ctx.profileRegistry()) {
@@ -2400,7 +2937,7 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
           if (ctx.attachmentDraftKey !== nextKey && ctx.config.autoCaptureAttachments && ctx.bugImageMode === "compressed" && bug.attachments?.some((item) => item.image)) ctx.message("正在生成压缩截图，请稍候…");
           const generated = ctx.attachmentDraftKey !== nextKey && ctx.config.autoCaptureAttachments ? await ctx.prepareBugDoneImages(bug, ctx.bugImageMode, ctx.removedAutoAttachments) : [];
           if (!bug.captureRecord) throw Error("缺少有效来源身份，请重新打开 BugDone 详情");
-          ctx.taskDraft = snapshotTaskDraft({ ...buildCapturedDraft(bug.captureRecord, ctx.activeProfile || BUGDONE_PROFILE), detail: bug.detail }, ctx.activeProfile || BUGDONE_PROFILE, bug);
+          ctx.taskDraft = snapshotTaskDraft({ ...buildCapturedDraft(bug.captureRecord, ctx.activeProfile || BUGDONE_PROFILE, ctx.readValue("language", "en")), detail: bug.detail }, ctx.activeProfile || BUGDONE_PROFILE, bug);
           ctx.selectedAttachments = nextDraftAttachments(ctx.selectedAttachments, generated, { previousKey: ctx.attachmentDraftKey, key: nextKey, include: ctx.config.autoCaptureAttachments });
           ctx.attachmentDraftKey = nextKey;
           ctx.$("task-title").value = ctx.$("title").value;
@@ -2455,7 +2992,7 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
         ctx.renderSelectedAttachments();
         ctx.$("task-attachment-mode").hidden = true;
         ctx.$("task-title").value = "";
-        ctx.$("task-description").value = `来源：${location.href}
+        ctx.$("task-description").value = `${ctx.readValue("language", "en") === "zh" ? "来源：" : "Source: "}${location.href}
 
 `;
         ctx.$("task-source").textContent = location.href;
@@ -2858,6 +3395,24 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
     }, "mount");
   }
   __name(createMount, "createMount");
+
+  // src/ui/menus.js
+  function createLocalizedMenus({ register, unregister, open, initialLanguage = "en" }) {
+    let ids = [], current = "";
+    const setLanguage = /* @__PURE__ */ __name((next) => {
+      const language = normalizeLanguage(next);
+      if (language === current || ids.length && typeof unregister !== "function") return;
+      for (const id of ids) unregister(id);
+      ids = [];
+      current = language;
+      if (typeof register !== "function") return;
+      ids.push(register(language === "zh" ? "打开 Issues处理工作台" : "Open Issues workspace", () => open()));
+      ids.push(register(language === "zh" ? "设置入口显示范围" : "Set launcher visibility", () => open("settings")));
+    }, "setLanguage");
+    setLanguage(initialLanguage);
+    return { setLanguage };
+  }
+  __name(createLocalizedMenus, "createLocalizedMenus");
 
   // src/platform/storage.js
   function createStorage({ debug = /* @__PURE__ */ __name(() => {
@@ -3396,6 +3951,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     const removedAutoAttachments = /* @__PURE__ */ new Set();
     const storage = createStorage({ debug, GM_getValue: typeof GM_getValue === "function" ? GM_getValue : void 0, GM_setValue: typeof GM_setValue === "function" ? GM_setValue : void 0 });
     const { readValue, writeValue } = storage;
+    let menus;
     let customProfiles = [];
     try {
       const saved = readValue("siteProfiles", []);
@@ -3708,10 +4264,14 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       $("umeng-stack-options").hidden = siteMode !== "umeng";
       $("reset-page-capture").hidden = !activeProfile?.captureMode || activeProfile.captureMode === "api";
       $("manual-selector").hidden = siteMode !== "manual" || activeProfile?.captureMode === "blank";
-      $("capture-heading").textContent = activeProfile ? `${sourceName(activeProfile.id)} 捕获` : "网页内容选取";
+      $("capture-heading").toggleAttribute("data-i18n-ignore", !!activeProfile && !isDefaultProfileText(activeProfile, BUILTIN_PROFILES, "name"));
+      $("capture-heading").textContent = activeProfile ? sourceName(activeProfile.id) : "网页内容选取";
       $("capture-help").textContent = activeProfile?.captureMode === "text" ? "按文本模板组合页面标题、地址和主动选取的文字；不监听接口。" : activeProfile?.captureMode === "blank" ? "此站点使用空白填写；补充标题和内容后即可进入下一步。" : activeProfile ? "按站点配置读取列表和详情；核对内容与附件后创建任务。" : "选取网页可见文字后创建通用 AI 任务。";
       const label = $("umeng-selector").querySelector("label");
-      if (label) label.textContent = activeProfile?.presentation?.recordLabel || "选择记录";
+      if (label) {
+        label.toggleAttribute("data-i18n-ignore", !!activeProfile?.presentation?.recordLabel && !isDefaultProfileText(activeProfile, BUILTIN_PROFILES, "recordLabel"));
+        label.textContent = activeProfile?.presentation?.recordLabel || "选择记录";
+      }
       root.querySelector(".brand small").textContent = "Issues处理工作台";
       root.querySelectorAll(".brand-icon, #launch img").forEach((image) => {
         image.hidden = siteMode !== "bugdone";
@@ -3864,7 +4424,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     function description(b) {
       const profile = activeProfile?.adapter === "bugdone" ? activeProfile : BUGDONE_PROFILE;
       const record = b.captureRecord || normalizeCapturedRecord(profile, b, { kind: b.detail ? "detail" : "list", sourceUrl: b.sourceUrl });
-      return record ? buildCapturedDraft({ ...record, sourceUrl: b.sourceUrl, attachments: b.attachments }, profile).description : "";
+      return record ? buildCapturedDraft({ ...record, sourceUrl: b.sourceUrl, attachments: b.attachments }, profile, readValue("language", "en")).description : "";
     }
     __name(description, "description");
     function renderBugs() {
@@ -3923,7 +4483,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         return;
       }
       applyRecordCaptureDefaults(recordKey(record));
-      const draft = siteMode === "umeng" ? buildUmengDraft(record, umengStackMode, activeProfile || UMENG_PROFILE) : buildCapturedDraft(record, activeProfile);
+      const draft = siteMode === "umeng" ? buildUmengDraft(record, umengStackMode, activeProfile || UMENG_PROFILE, readValue("language", "en")) : buildCapturedDraft(record, activeProfile, readValue("language", "en"));
       const update = capturePreviewUpdate(
         activeDraft?.sourceKey,
         draft.sourceKey,
@@ -3946,7 +4506,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     __name(renderCapturedRecords, "renderCapturedRecords");
     function captureSelection() {
       const selection = selectedVisibleText(window.getSelection(), root);
-      const draft = activeProfile?.captureMode === "text" ? buildPageCaptureDraft(activeProfile, { title: document.title, text: selection, url: location.href }) : buildManualDraft({ title: document.title, text: selection, url: location.href });
+      const draft = activeProfile?.captureMode === "text" ? buildPageCaptureDraft(activeProfile, { title: document.title, text: selection, url: location.href }) : buildManualDraft({ title: document.title, text: selection, url: location.href, language: readValue("language", "en") });
       activeDraft = { ...draft, draftId: crypto.randomUUID() };
       $("capture-title").value = draft.title;
       $("capture-description").value = draft.description;
@@ -4014,6 +4574,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       const image = $("attachment-preview-image");
       const text = $("attachment-preview-text");
       const link = $("attachment-preview-link");
+      $("attachment-preview-title").dataset.i18nIgnore = "";
       $("attachment-preview-title").textContent = descriptor.name;
       image.hidden = true;
       text.hidden = true;
@@ -4061,7 +4622,10 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         const open = document.createElement("button");
         open.type = "button";
         open.className = "attachment-open";
-        open.textContent = item.name;
+        const filename = document.createElement("span");
+        filename.dataset.i18nIgnore = "";
+        filename.textContent = item.name;
+        open.append(filename);
         open.setAttribute("aria-label", `查看 ${item.name}`);
         open.onclick = () => {
           void openAttachmentPreview(item);
@@ -4156,7 +4720,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       );
       previewRecordId = b.BugId;
       if (update.title) {
-        $("title").value = b.captureRecord ? buildCapturedDraft(b.captureRecord, activeProfile || BUGDONE_PROFILE).title : bugTaskTitle(b);
+        $("title").value = b.captureRecord ? buildCapturedDraft(b.captureRecord, activeProfile || BUGDONE_PROFILE, readValue("language", "en")).title : bugTaskTitle(b);
         $("title").dataset.generated = "true";
       }
       if (update.description) {
@@ -4200,6 +4764,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
           const option = document.createElement("option");
           option.value = agent.id;
           option.textContent = agent.name;
+          if (!agent.name.startsWith("已保存的智能体 · ")) option.dataset.i18nIgnore = "";
           select.append(option);
         }
         select.value = selected;
@@ -4219,6 +4784,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         const option = document.createElement("option");
         option.value = item.id;
         option.textContent = item.name || item.title || item.key || item.id;
+        if (id !== "api" || item.id !== "https://api.multica.ai") option.dataset.i18nIgnore = "";
         select.append(option);
       }
       if (selected && ![...select.options].some((option) => option.value === selected)) {
@@ -4476,6 +5042,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       if (!list) return;
       list.replaceChildren();
       processingRows.clear();
+      const englishHistory = readValue("language", "en") !== "zh";
       const view = processingSiteView(submittedBugs, profileRegistry(), location.href, processingSiteSelection, processingPageKey);
       processingSiteSelection = view.selected;
       processingPageKey = view.pageKey;
@@ -4484,7 +5051,8 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       for (const option of view.options) {
         const node = document.createElement("option");
         node.value = option.key;
-        node.textContent = `${option.label}（${option.count}）`;
+        const label = option.key === "profile:umeng-apm-crash" && option.label === "友盟 APM" && englishHistory ? "Umeng APM" : option.label;
+        node.textContent = `${label}（${option.count}）`;
         select.append(node);
       }
       select.value = view.selected;
@@ -4508,7 +5076,9 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         const title = row.querySelector(".processing-title");
         title.textContent = item.title || item.sourceKey || item.bugId || "未命名任务";
         title.title = title.textContent;
-        row.querySelector(".processing-meta").textContent = `${sourceName(item.captureSiteId || item.siteId)} · ${time}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ""}`;
+        const sourceId = item.captureSiteId || item.siteId;
+        const sourceLabel = sourceId === "umeng-apm-crash" && sourceName(sourceId) === "友盟 APM" && englishHistory ? "Umeng APM" : sourceName(sourceId);
+        row.querySelector(".processing-meta").textContent = `${sourceLabel} · ${time}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ""}`;
         const status = row.querySelector(".processing-status");
         const saved = processingStates.get(item);
         const context = `${$("api").value}:${$("workspace").value}:${connectionCacheTag($("api").value, $("token").value)}`;
@@ -4678,6 +5248,9 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       },
       get writeValue() {
         return writeValue;
+      },
+      get updateMenuLanguage() {
+        return (language) => menus?.setLanguage(language);
       },
       get customProfiles() {
         return customProfiles;
@@ -4880,10 +5453,12 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       event.stopImmediatePropagation();
       openWorkbenchFromCommand();
     }, true);
-    if (typeof GM_registerMenuCommand === "function") {
-      GM_registerMenuCommand("打开 Issues处理工作台", () => openWorkbenchFromCommand());
-      GM_registerMenuCommand("设置入口显示范围", () => openWorkbenchFromCommand("settings"));
-    }
+    menus = createLocalizedMenus({
+      register: typeof GM_registerMenuCommand === "function" ? GM_registerMenuCommand : null,
+      unregister: typeof GM_unregisterMenuCommand === "function" ? GM_unregisterMenuCommand : null,
+      open: openWorkbenchFromCommand,
+      initialLanguage: readValue("language", "en")
+    });
     if (document.readyState !== "loading") scheduleDelayedMount();
     else {
       debug("等待 DOMContentLoaded，再延迟初始化");

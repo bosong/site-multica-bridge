@@ -16,6 +16,8 @@ import { fitLaunchPosition } from './ui/geometry.js';
 import { installRouteHooks, installCaptureHooks } from './platform/hooks.js';
 import { shortcutFromEvent, shortcutMatches, capturePreferences, nextDraftAttachments, restorePreferenceDefaults, normalizeShortcutConfig } from './config/preferences.js';
 import { createMount } from './ui/mount.js';
+import { createLocalizedMenus } from './ui/menus.js';
+import { isDefaultProfileText } from './ui/i18n.js';
 import { createStorage } from './platform/storage.js';
 import { createNetwork } from './multica/network.js';
 import { createAttachments } from './attachments/service.js';
@@ -50,6 +52,7 @@ export function startApp() {
   const removedAutoAttachments = new Set();
 const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?GM_getValue:undefined,GM_setValue:typeof GM_setValue==='function'?GM_setValue:undefined});
   const {readValue,writeValue}=storage;
+  let menus;
   let customProfiles = [];
   try {
     const saved = readValue('siteProfiles', []);
@@ -281,9 +284,13 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     $('umeng-stack-options').hidden=siteMode!=='umeng';
     $('reset-page-capture').hidden=!activeProfile?.captureMode || activeProfile.captureMode==='api';
     $('manual-selector').hidden=siteMode!=='manual' || activeProfile?.captureMode==='blank';
-    $('capture-heading').textContent=activeProfile ? `${sourceName(activeProfile.id)} 捕获` : '网页内容选取';
+    $('capture-heading').toggleAttribute('data-i18n-ignore',!!activeProfile && !isDefaultProfileText(activeProfile,BUILTIN_PROFILES,'name'));
+    $('capture-heading').textContent=activeProfile ? sourceName(activeProfile.id) : '网页内容选取';
     $('capture-help').textContent=activeProfile?.captureMode==='text' ? '按文本模板组合页面标题、地址和主动选取的文字；不监听接口。' : activeProfile?.captureMode==='blank' ? '此站点使用空白填写；补充标题和内容后即可进入下一步。' : activeProfile ? '按站点配置读取列表和详情；核对内容与附件后创建任务。' : '选取网页可见文字后创建通用 AI 任务。';
-    const label=$('umeng-selector').querySelector('label');if(label) label.textContent=activeProfile?.presentation?.recordLabel || '选择记录';
+    const label=$('umeng-selector').querySelector('label');if(label) {
+      label.toggleAttribute('data-i18n-ignore',!!activeProfile?.presentation?.recordLabel && !isDefaultProfileText(activeProfile,BUILTIN_PROFILES,'recordLabel'));
+      label.textContent=activeProfile?.presentation?.recordLabel || '选择记录';
+    }
     root.querySelector('.brand small').textContent='Issues处理工作台';
     root.querySelectorAll('.brand-icon, #launch img').forEach(image=>{image.hidden=siteMode!=='bugdone';});
     if(siteMode==='bugdone') renderBugs(); else if(siteMode==='manual' && activeProfile) renderPageCapturePreview(); else if(activeProfile) renderCapturedRecords();
@@ -396,7 +403,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
   function description(b) {
     const profile=activeProfile?.adapter==='bugdone'?activeProfile:BUGDONE_PROFILE;
     const record=b.captureRecord || normalizeCapturedRecord(profile,b,{kind:b.detail?'detail':'list',sourceUrl:b.sourceUrl});
-    return record ? buildCapturedDraft({...record,sourceUrl:b.sourceUrl,attachments:b.attachments},profile).description : '';
+    return record ? buildCapturedDraft({...record,sourceUrl:b.sourceUrl,attachments:b.attachments},profile,readValue('language','en')).description : '';
   }
   function renderBugs() {
     const select = $('bug');
@@ -439,7 +446,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     $('capture-state').textContent = record ? (record.detail ? '详情已捕获' : '仅列表摘要') : manualChoice ? '手动填写' : '等待接口响应';
     if (!record || activeDraft?.siteId === 'manual') { renderCaptureAttachments(); return; }
     applyRecordCaptureDefaults(recordKey(record));
-    const draft = siteMode === 'umeng' ? buildUmengDraft(record, umengStackMode, activeProfile || UMENG_PROFILE) : buildCapturedDraft(record, activeProfile);
+    const draft = siteMode === 'umeng' ? buildUmengDraft(record, umengStackMode, activeProfile || UMENG_PROFILE,readValue('language','en')) : buildCapturedDraft(record, activeProfile,readValue('language','en'));
     const update = capturePreviewUpdate(activeDraft?.sourceKey, draft.sourceKey,
       $('capture-title').dataset.generated === 'true', $('capture-description').dataset.generated === 'true');
     activeDraft = draft;
@@ -459,7 +466,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
   }
   function captureSelection() {
     const selection = selectedVisibleText(window.getSelection(), root);
-    const draft = activeProfile?.captureMode==='text' ? buildPageCaptureDraft(activeProfile,{title:document.title,text:selection,url:location.href}) : buildManualDraft({ title: document.title, text: selection, url: location.href });
+    const draft = activeProfile?.captureMode==='text' ? buildPageCaptureDraft(activeProfile,{title:document.title,text:selection,url:location.href}) : buildManualDraft({ title: document.title, text: selection, url: location.href,language:readValue('language','en') });
     activeDraft = { ...draft, draftId: crypto.randomUUID() };
     $('capture-title').value = draft.title;
     $('capture-description').value = draft.description;
@@ -520,6 +527,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     const image = $('attachment-preview-image');
     const text = $('attachment-preview-text');
     const link = $('attachment-preview-link');
+    $('attachment-preview-title').dataset.i18nIgnore='';
     $('attachment-preview-title').textContent = descriptor.name;
     image.hidden = true; text.hidden = true;
     link.hidden = !descriptor.url;
@@ -560,7 +568,8 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     for (const item of items) {
       const row = document.createElement('div'); row.className = 'attachment-item';
       const open = document.createElement('button'); open.type = 'button'; open.className = 'attachment-open';
-      open.textContent = item.name; open.setAttribute('aria-label', `查看 ${item.name}`);
+      const filename=document.createElement('span');filename.dataset.i18nIgnore='';filename.textContent=item.name;open.append(filename);
+      open.setAttribute('aria-label', `查看 ${item.name}`);
       open.onclick = () => { void openAttachmentPreview(item); };
       row.append(open);
       if(onAdd) {const add=document.createElement('button');add.type='button';add.textContent='添加';add.setAttribute('aria-label',`添加 ${item.name}`);add.onclick=()=>onAdd(item);row.append(add);}
@@ -614,7 +623,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     const update = capturePreviewUpdate(force ? '' : previewRecordId, b.BugId,
       $('title').dataset.generated !== 'false', $('description').dataset.generated !== 'false');
     previewRecordId = b.BugId;
-    if (update.title) { $('title').value = b.captureRecord ? buildCapturedDraft(b.captureRecord, activeProfile || BUGDONE_PROFILE).title : bugTaskTitle(b); $('title').dataset.generated = 'true'; }
+    if (update.title) { $('title').value = b.captureRecord ? buildCapturedDraft(b.captureRecord, activeProfile || BUGDONE_PROFILE,readValue('language','en')).title : bugTaskTitle(b); $('title').dataset.generated = 'true'; }
     if (update.description) { $('description').value = description(b); $('description').dataset.generated = 'true'; }
     $('share-url').value = configuredShareUrl(b,activeProfile || BUGDONE_PROFILE);
     renderCaptureAttachments();
@@ -641,7 +650,9 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       select.replaceChildren();
       const empty = document.createElement('option'); empty.value = ''; empty.textContent = label; select.append(empty);
       for (const agent of choices.agents) {
-        const option = document.createElement('option'); option.value = agent.id; option.textContent = agent.name; select.append(option);
+        const option = document.createElement('option'); option.value = agent.id; option.textContent = agent.name;
+        if(!agent.name.startsWith('已保存的智能体 · ')) option.dataset.i18nIgnore='';
+        select.append(option);
       }
       select.value = selected;
     }
@@ -653,7 +664,9 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     for (const item of items) {
       if (!item?.id || item.is_archived === true) continue;
       const option = document.createElement('option'); option.value = item.id;
-      option.textContent = item.name || item.title || item.key || item.id; select.append(option);
+      option.textContent = item.name || item.title || item.key || item.id;
+      if(id!=='api' || item.id!=='https://api.multica.ai') option.dataset.i18nIgnore='';
+      select.append(option);
     }
     if (selected && ![...select.options].some(option => option.value === selected)) {
       const saved = document.createElement('option'); saved.value = selected; saved.textContent = `已保存 · ${selected}`; select.append(saved);
@@ -821,11 +834,14 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
   }
   function renderProcessing() {
     const list = $('processing-list'); if (!list) return; list.replaceChildren(); processingRows.clear();
+    const englishHistory=readValue('language','en')!=='zh';
     const view=processingSiteView(submittedBugs,profileRegistry(),location.href,processingSiteSelection,processingPageKey);
     processingSiteSelection=view.selected;processingPageKey=view.pageKey;
     const select=$('processing-site');select.replaceChildren();
     for(const option of view.options) {
-      const node=document.createElement('option');node.value=option.key;node.textContent=`${option.label}（${option.count}）`;select.append(node);
+      const node=document.createElement('option');node.value=option.key;
+      const label=option.key==='profile:umeng-apm-crash' && option.label==='友盟 APM' && englishHistory ? 'Umeng APM' : option.label;
+      node.textContent=`${label}（${option.count}）`;select.append(node);
     }
     select.value=view.selected;select.title=select.selectedOptions[0]?.textContent || '切换处理列表站点';
     $('processing-count').textContent = `当前 ${view.items.length} 条 · 总计 ${submittedBugs.length}/100`;
@@ -838,7 +854,9 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       row.innerHTML = `<div class="processing-main"><div class="processing-identifier"></div><div class="processing-title"></div><div class="processing-meta"></div></div><div class="processing-bottom"><div class="processing-status"></div><div class="processing-item-actions"><button class="text-button processing-delete">删除</button></div></div>`;
       row.querySelector('.processing-identifier').textContent=item.identifier || item.issueId || '任务 ID 未返回';
       const title=row.querySelector('.processing-title');title.textContent=item.title || item.sourceKey || item.bugId || '未命名任务';title.title=title.textContent;
-      row.querySelector('.processing-meta').textContent = `${sourceName(item.captureSiteId || item.siteId)} · ${time}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ''}`;
+      const sourceId=item.captureSiteId || item.siteId;
+      const sourceLabel=sourceId==='umeng-apm-crash' && sourceName(sourceId)==='友盟 APM' && englishHistory ? 'Umeng APM' : sourceName(sourceId);
+      row.querySelector('.processing-meta').textContent = `${sourceLabel} · ${time}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ''}`;
       const status = row.querySelector('.processing-status');
       const saved = processingStates.get(item);
       const context = `${$('api').value}:${$('workspace').value}:${connectionCacheTag($('api').value, $('token').value)}`;
@@ -905,6 +923,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     get storageFailed(){return storage.failed},
     get readValue(){return readValue},
     get writeValue(){return writeValue},
+    get updateMenuLanguage(){return language=>menus?.setLanguage(language)},
     get customProfiles(){return customProfiles},set customProfiles(value){customProfiles=value},
     get activeProfile(){return activeProfile},
     get builtinOverrides(){return builtinOverrides},set builtinOverrides(value){builtinOverrides=value},
@@ -984,10 +1003,12 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     if (root || event.repeat || event.isComposing || !shortcutMatches(event,config.shortcut)) return;
     event.preventDefault();event.stopImmediatePropagation();openWorkbenchFromCommand();
   },true);
-  if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('打开 Issues处理工作台',()=>openWorkbenchFromCommand());
-    GM_registerMenuCommand('设置入口显示范围',()=>openWorkbenchFromCommand('settings'));
-  }
+  menus=createLocalizedMenus({
+    register:typeof GM_registerMenuCommand==='function'?GM_registerMenuCommand:null,
+    unregister:typeof GM_unregisterMenuCommand==='function'?GM_unregisterMenuCommand:null,
+    open:openWorkbenchFromCommand,
+    initialLanguage:readValue('language','en')
+  });
   if (document.readyState !== 'loading') scheduleDelayedMount();
   else {
     debug('等待 DOMContentLoaded，再延迟初始化');

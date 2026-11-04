@@ -9,6 +9,7 @@ import { fitLaunchPosition } from './geometry.js';
 import { DEFAULT_SHORTCUT } from '../config/constants.js';
 import { shortcutFromEvent, shortcutMatches, capturePreferences, nextDraftAttachments, restorePreferenceDefaults } from '../config/preferences.js';
 import { createPanelMarkup } from './template.js';
+import { createLocalizer, isDefaultProfileText } from './i18n.js';
 import { SCRIPT_VERSION } from '../config/version.js';
 
 export function createMount(ctx) {
@@ -25,6 +26,16 @@ export function createMount(ctx) {
     document.documentElement.setAttribute('data-bugdone-multica-started', ctx.SCRIPT_VERSION);
     ctx.watchNativeAI();
     ctx.root.innerHTML = createPanelMarkup(SCRIPT_VERSION);
+    const localizer=createLocalizer(ctx.root,ctx.readValue('language','en'));
+    ctx.$('language').value=localizer.getLanguage();
+    ctx.$('language').onchange=()=>ctx.run(()=>{
+      const language=ctx.$('language').value;
+      ctx.writeValue('language',language);
+      localizer.setLanguage(language);
+      ctx.updateMenuLanguage(language);
+      ctx.renderProcessing();
+      ctx.message(language==='zh'?'语言已切换为中文。':'Language changed to English.','success');
+    });
     ctx.renderServers();
     const renderCaptureSettings=()=>{
       ctx.$('capture-enabled').checked=ctx.config.captureEnabled!==false;ctx.$('capture-auto-attachments').checked=ctx.config.autoCaptureAttachments!==false;
@@ -35,6 +46,7 @@ export function createMount(ctx) {
         const row=document.createElement('div');row.className='setting-row';row.dataset.profileId=profile.id;
         const copy=document.createElement('div');copy.className='setting-copy';
         const title=document.createElement('strong');title.textContent=profile.metadata?.name || profile.id;
+        if(!isDefaultProfileText(profile,BUILTIN_PROFILES,'name')) title.dataset.i18nIgnore='';
         const description=document.createElement('small');description.textContent=profile.allowedOrigins.map(url=>new URL(url).hostname).join('、');copy.append(title,description);
         const label=document.createElement('label');label.className='switch setting-control';label.setAttribute('aria-label',`启用${title.textContent}捕获`);
         const input=document.createElement('input');input.type='checkbox';input.checked=profile.enabled;input.dataset.profileId=profile.id;
@@ -49,7 +61,7 @@ export function createMount(ctx) {
     };
     const selectedProfileId=()=>ctx.$('profile-list').value.replace(/^builtin:/,'');
     const selectedProfile=()=>ctx.profileRegistry().find(p=>p.id===selectedProfileId());
-    const renderProfileList=(selected='builtin:bugdone')=>{
+    const renderProfileList=(selected='builtin:github-issues')=>{
       const list=ctx.$('profile-list');list.replaceChildren();
       for(const profile of ctx.profileRegistry()) {
         const builtin=BUILTIN_PROFILES.some(p=>p.id===profile.id), option=document.createElement('option');
@@ -331,7 +343,7 @@ export function createMount(ctx) {
         if (ctx.attachmentDraftKey!==nextKey && ctx.config.autoCaptureAttachments && ctx.bugImageMode === 'compressed' && bug.attachments?.some(item => item.image)) ctx.message('正在生成压缩截图，请稍候…');
         const generated = ctx.attachmentDraftKey!==nextKey && ctx.config.autoCaptureAttachments ? await ctx.prepareBugDoneImages(bug, ctx.bugImageMode, ctx.removedAutoAttachments) : [];
         if(!bug.captureRecord) throw Error('缺少有效来源身份，请重新打开 BugDone 详情');
-        ctx.taskDraft=snapshotTaskDraft({...buildCapturedDraft(bug.captureRecord,ctx.activeProfile || BUGDONE_PROFILE),detail:bug.detail},ctx.activeProfile || BUGDONE_PROFILE,bug);
+        ctx.taskDraft=snapshotTaskDraft({...buildCapturedDraft(bug.captureRecord,ctx.activeProfile || BUGDONE_PROFILE,ctx.readValue('language','en')),detail:bug.detail},ctx.activeProfile || BUGDONE_PROFILE,bug);
         ctx.selectedAttachments = nextDraftAttachments(ctx.selectedAttachments,generated,{previousKey:ctx.attachmentDraftKey,key:nextKey,include:ctx.config.autoCaptureAttachments});
         ctx.attachmentDraftKey = nextKey;
         ctx.$('task-title').value = ctx.$('title').value; ctx.$('task-description').value = ctx.$('description').value;
@@ -369,7 +381,7 @@ export function createMount(ctx) {
       ctx.taskDraft=snapshotTaskDraft(ctx.activeDraft);
       ctx.selectedAttachments = []; ctx.attachmentDraftKey = `manual:${ctx.activeDraft.draftId}`; ctx.renderSelectedAttachments();
       ctx.$('task-attachment-mode').hidden = true;
-      ctx.$('task-title').value = ''; ctx.$('task-description').value = `来源：${location.href}\n\n`;
+      ctx.$('task-title').value = ''; ctx.$('task-description').value = `${ctx.readValue('language','en')==='zh'?'来源：':'Source: '}${location.href}\n\n`;
       ctx.$('task-source').textContent = location.href;
       ctx.applyTaskDefaultLabel(null);
       ctx.$('task-title').focus();

@@ -1,156 +1,93 @@
 # Site → Multica Bridge
 
-将网页问题整理成 Multica 任务并指派给智能体的油猴脚本。**v3.0.1** 支持 BugDone、友盟 APM、GitHub Issues，以及任意 HTTPS 网页的手动文字选取或直接填写任务；兼容 Tampermonkey 与提供原生桥的 FastlaneTool Mac WebView。
+**English** | [中文](./README.zh-CN.md)
 
-## 界面预览
+A userscript that turns website issues and selected page content into Multica agent tasks. It supports BugDone, Umeng APM, GitHub Issues, and manual capture on HTTPS pages. It runs in Tampermonkey and FastlaneTool Mac WebView with its native bridge.
 
-![3.0.0 五栏工作台与站点配置示意](./assets/site-profiles-preview.png)
+## Preview
 
-当前工作台包含「信息捕获」「AI任务创建」「处理列表」「设置」「站点配置」五栏。三张预览根据 3.0.0 模块源码中的实际 HTML/CSS 生成离线示例页，由 Ego Lite 渲染截图，分别展示站点配置、通用任务创建、侧边栏抽屉与 UI 设置。任务、项目、智能体、附件和链接均为合成数据。
+![Workspace and site profiles](./assets/site-profiles-preview.png)
 
-![任务创建界面示意](./assets/ui-preview.png)
+The workspace has five tabs: Capture, Create task, History, Settings, and Site profiles. The preview images use sample data.
 
-![侧边栏与 UI 设置示意](./assets/sidebar-preview.png)
+![Task creation](./assets/ui-preview.png)
 
-## 安装与升级
+![Sidebar and settings](./assets/sidebar-preview.png)
 
-1. [安装最新版用户脚本](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)。更新内容见 [CHANGELOG](./CHANGELOG.md)。
-2. 在油猴中启用脚本并刷新目标网页，点击 **Multica-AI** 入口。按钮显示未配置、待连接、连接中、已连接或连接失败。
-3. 在「设置 → 基础配置」选择官方 API 或添加自建服务器，填写 API Token，自动保存后点击“手动连接 / 刷新”验证并读取选项。再次打开匹配页面会按已保存配置自动连接，目录会缓存，手动刷新可重新读取。
-4. 设置默认工作区、项目、智能体和可选标签。项目、标签和日期可以留空；明确清空的默认选项不会在刷新后自动选回第一项。各选项自动保存；令牌停止输入或失焦后保存，清空令牌及默认选项也会保存。
-5. 在「信息捕获」核对来源、标题、内容与附件，点击底部固定的 **下一步：AI任务创建**。第二栏的最终标题、描述和任务选项就是提交值。
+## Install and connect
 
-v2.0.0 的脚本名称为「Site 接入 Multica」，`@namespace` 改为 `local.site.multica`，`@description` 为「多站点信息捕获与 Multica 智能体任务桥接」，更新与下载 URL 指向新仓库。3.0.0 的安装文件名改为 `site-multica.user.js`，安装、更新及下载地址同步使用新文件名。已安装旧路径脚本的用户需重新安装本版本，以更新油猴中的更新地址；内部存储键和 BugDone 查重标记保持兼容，不随文件改名重置。
+1. [Install the latest userscript](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js). See the [changelog](./CHANGELOG.md) for updates.
+2. Enable it in Tampermonkey and reload a matching page. Click the **Multica-AI** launcher.
+3. In **Settings → Connection**, choose the official API or add a custom server, enter your API token, then click **Connect / refresh**. Your settings are saved automatically. The script reconnects on later visits to matching pages.
+4. Select a default workspace, project, agent, and optional label. Project, label, and dates may be left blank.
+5. In **Capture**, review the source, title, details, and attachments. Click **Next: Create task** to check and submit the final values.
 
-升级时建议在原有脚本编辑器中全选覆盖并保存，再刷新网页；不要同时启用新旧两份脚本。脚本管理器若把新名称/namespace 视为独立安装，其私有存储可能无法自动沿用，需要重新填写连接配置或导入已导出的站点规则。Mac 原生存储改用新 namespace；当原生桥已提供旧 namespace 数据时会迁移，当前网站旧本地值也会迁入新空间。桥未提供旧空间且没有本地副本时，需要重新配置，脚本不会绕过宿主的存储隔离。
+The interface defaults to English. Change it at **Settings → Appearance → 语言/Language**. The choice applies immediately and is saved for future visits.
 
-## 入口显示范围
+If you installed an older script under a different filename, install this version again to update the script URL. Avoid enabling both versions at once. A new installation may have separate userscript storage, in which case you must reenter the connection details or import exported site profiles. The current script retains legacy storage and BugDone duplicate markers where the host allows access.
 
-默认只在**匹配已启用配置的页面**显示悬浮入口。例如 GitHub 只在 Issues 列表与详情显示，代码页不显示。在「设置 → UI 设置 → 入口显示范围」可选择：
+## Launcher visibility
 
-- **仅匹配配置的页面（默认）**：只有命中页面规则时自动显示。
-- **所有 HTTPS 网页**：沿用原来的全站入口。
-- **仅快捷键或菜单打开**：不自动显示悬浮入口。
+By default, the launcher appears only on pages matched by an enabled site profile. For example, GitHub Issues pages match; repository code pages do not. Choose **Matching pages**, **All HTTPS pages**, or **Shortcut or menu only** in Settings. Press **Ctrl + Shift + M** to open the workspace temporarily; you can change this shortcut. Tampermonkey's menu can also open the workspace where supported.
 
-未配置网页默认不挂载 UI、不自动连接 API、不安装网络捕获。随时可按 **Ctrl + Shift + M** 临时打开；支持油猴菜单 API 时也可从菜单打开工作台或入口设置。隐藏入口不会关闭已打开的面板或清空任务。新增配置与入口设置在当前页立即生效；其他已打开网页需刷新。
+Unconfigured pages do not automatically connect to the API or observe network responses. Profile and launcher changes apply to the current page immediately; reload other open tabs.
 
-## 站点捕获
+## Capture sources
 
-| 来源 | 捕获方式 | 附件与来源动作 |
+| Source | Capture method | Notes |
 | --- | --- | --- |
-| BugDone | 观察已声明 BugAPI 的列表和详情响应 | 截图默认压缩，可切换原图；可配置新建成功后将待处理问题改为处理中 |
-| 友盟 APM | 观察崩溃列表、详情、错误明细、行为日志和堆栈接口 | 堆栈默认精简 TXT，可切换完整版；提示已加载日志覆盖数量 |
-| GitHub Issues | 以同源 GET 和 JSON 响应读取列表/详情 | 按仓库与 Issue 编号核对来源，保留正文 Markdown |
-| 其他已配置网站 | 按 JSON 规则匹配页面、接口和字段 | 可配置文本、数组图片及独立 CDN 附件；新协议仍需可信适配器 |
-| 文本/空白配置 | 按页面规则显示入口，使用文本模板或空白表单 | 不监听接口；只读取用户主动选区，可手动添加任务附件 |
-| 未配置 HTTPS 网页 | 用户主动选取可见文字，或手动填写 | 不自动监听网络；仅对当前草稿防重复，以指纹提示可能重复 |
+| BugDone | Observes declared BugAPI list and detail responses | Screenshots default to compressed images; optional processing status update after task creation |
+| Umeng APM | Observes crash lists, details, logs, and stack trace responses | Stack trace TXT defaults to a summary; full content can be selected |
+| GitHub Issues | Reads same-origin list and detail JSON | Confirms repository and issue number; keeps Markdown |
+| Other configured sites | Matches pages, APIs, and fields using JSON rules | Can capture text and images from allowed origins |
+| Text or blank profiles | Shows the launcher on matching pages | Captures only text actively selected by the user |
+| Unconfigured HTTPS pages | Manual selection or entry | Does not observe network responses |
 
-友盟从 `/error_analysis` 自动跳转到 `/crash` 时同步安装捕获，避免首个列表请求漏接；SPA 路由切换也会隔离旧页面的迟到响应。已配置站点可以选择「不关联问题 · 手动填写」，无需先捕获记录也能进入下一步。关联了问题的自动任务仍要求详情，避免把列表摘要当作完整内容。
+A configured site can also use **manual entry** without a captured issue. Tasks linked to a captured issue require its detail response so a list summary is not submitted as the full content. Umeng SPA navigation installs capture as routes change; late responses from previous pages are ignored.
 
-模板下拉框与“使用合成模板新建”位于配置 JSON 输入框上方右侧，仅选择“新建配置”时启用；编辑内置或已有自定义配置时置灰，避免误覆盖。页面顶部提供功能说明。
+In **Site profiles**, you can edit built-in rules or import and export JSON profiles, test mappings with sample responses, restore the previous version, and enable or disable profiles. Expanded observation rules are disabled until reviewed and enabled again. Profiles declare rules; they cannot run arbitrary page JavaScript or include tokens and cookies.
 
-「站点配置」提供内置规则编辑、启停、恢复、JSON 导入/导出、合成样本试运行、变更范围提示和上一版回滚。扩大观察范围的配置更新会停用，需核对后重新启用。配置只声明规则，不接受任意 JavaScript、Cookie、令牌或任意写接口。
+Profile references: [field guide](./doc/site-profile-guide.md), [BugDone](./doc/site-profiles/bugdone.json), [Umeng APM](./doc/site-profiles/umeng-apm-crash.json), [GitHub Issues](./doc/site-profiles/github-issues.json), [text template](./doc/site-profiles/example-text-page.json), [blank template](./doc/site-profiles/example-blank-page.json), [custom site template](./doc/site-profiles/example-issues.json), and [sample response](./doc/site-profiles/example-response.json).
 
-配置说明与参考：
+## Creating tasks and viewing history
 
-- [配置字段指南](./doc/site-profile-guide.md)
-- [BugDone JSON](./doc/site-profiles/bugdone.json)
-- [友盟 APM JSON](./doc/site-profiles/umeng-apm-crash.json)
-- [GitHub Issues JSON](./doc/site-profiles/github-issues.json)
-- [文本捕获模板](./doc/site-profiles/example-text-page.json)与[空白填写模板](./doc/site-profiles/example-blank-page.json)
-- [自定义站点模板](./doc/site-profiles/example-issues.json)与[合成响应](./doc/site-profiles/example-response.json)
-- [设计基线](./doc/dynamic-capture-design.md)、[实施记录](./doc/multisite-implementation-plan.md)与[验收记录](./doc/local-acceptance.md)
+The script checks local links and searches for an exact duplicate before preparing attachments and creating a task. If search results are uncertain, it stops instead of risking a duplicate. BugDone keeps its existing `[BugDone:<ID>]` marker. Other configured sites use stable source keys. Manual tasks have no business ID, so duplicate detection across devices is limited.
 
-## 创建任务与处理列表
+Captured and local attachments can be previewed and removed. Images and TXT files open in the preview; upload failures stop task creation. Umeng summary TXT includes up to two stacks with 40 lines each. If BugDone compression fails, the script asks you to select the original image instead of uploading it silently.
 
-- 创建顺序为：核验本地任务关联 → 分页精确查重 → 准备和上传附件 → 创建并指派任务。搜索失败或结果不确定时停止创建；超时后先核验，避免重复 POST。
-- BugDone 保留旧 `[BugDone:<ID>]` 标记与缓存兼容；其他配置站点使用稳定的来源键和可见标记。删除可靠查重所需标记会阻止自动提交。手动任务没有业务 ID，不承诺跨设备强查重。
-- 回形针支持选择本地文件；捕获与本地附件显示为可预览、可移除的条目。图片和 TXT 可点击查看；上传成功后通过 `attachment_ids` 关联，描述中的 URL 用于来源参考。读取或上传失败会停止创建。
-- 友盟精简 TXT 默认最多两种堆栈、每种前 40 行；未打开的明细不会自动补齐。BugDone 压缩失败时提示错误，不暗中上传原图。
-- 默认标签支持继承全局、不带标签或指定绑定 API/工作区的标签；任务创建页最后选择优先。标签通过 `label_ids` 提交，创建响应允许核对时会检查结果；复用已有任务不会自动补标签。
-- BugDone 的 `postActions` 可关闭。启用时仅在新建 Multica 任务成功后重读问题状态，仍为待处理才更新为处理中并确认；复用已有任务或其他状态不会覆盖。回写失败单独提示，不把已创建任务误报为失败。
-- 「处理列表」默认关联当前网页的来源站点，头部下拉菜单可切换其他配置站点或“全部站点”，并显示各站记录数。同站点内保留手动选择，切换到其他站点后优先关联新站点。
-- 未配置网页按域名归类，停用或已删除配置的历史记录仍可查看。刷新只查询当前筛选内的任务状态；删除当前记录不会删除其他站点的历史。
-- 「处理列表」最多保留 100 条，第 101 条淘汰最旧记录。可手动删除记录、查询或刷新 Multica 最新状态；切换到对应 API/工作区后才能查询其他环境的任务。
-- 点击记录的“去详情页>”可在新标签页打开关联的原始问题或网页；BugDone 打开只读详情。旧记录可从内置站点来源标识恢复链接，信息不足的记录会禁用此入口。
-- 「继续创建」会在本次成功后清空表单，方便输入下一项任务；智能体实际执行状态请到 Multica 查看。
+**History** keeps up to 100 local submissions. Filter by site, refresh Multica status, or open the source detail page. Removing a history record does not delete the Multica task. To query tasks from another API or workspace, switch to that connection. **Keep creating** clears the form after a successful submission.
 
-## 捕获设置
+## Capture and appearance settings
 
-设置页的“捕获设置”卡片负责捕获开关及默认行为，“站点配置”Tab 负责具体规则：
+The main capture switch pauses automatic capture while keeping existing content and drafts. Individual site switches share their state with Site profiles. Choose default compressed or original images, summary or full logs, and whether new drafts include captured attachments automatically. Per-task choices remain available.
 
-- 捕获总开关暂停或恢复自动接口捕获，保留已有内容与任务草稿，仍可手动填写或导入响应。
-- 动态站点开关覆盖内置与自定义配置；与站点配置页内置卡片上的蓝色胶囊开关共用状态。
-- 图片版本使用“压缩图｜原图”、日志版本使用“精简版｜完整版”分段按钮。默认压缩图和精简版，适用于后续捕获记录；当前记录及任务的选择保留。
-- 自动带入捕获附件默认开启。关闭后，新草稿不自动关联附件，可在任务页“来源附件”中预览并手动添加、移除；文件在提交任务时上传。
-- 恢复偏好默认值会恢复图片、日志、附件偏好，保留捕获总开关及各站点启停状态。启停站点也不会清空尚未保存的配置 JSON。
+**Reset preferences** restores task defaults, capture format choices, layout, launcher position, and shortcut. It keeps server details, token, history, site profiles, capture switches, attachments, the current draft, and the language choice. If cached workspace options are unavailable, defaults are selected at the next connection.
 
-## UI 与桌面程序
+Choose a floating panel or sidebar. The launcher can be dragged and its position is saved. The sidebar can shift the source page and configured detail containers; closing it restores the page layout. **Open Multica** attempts to launch the desktop app and falls back to [multica.ai](https://multica.ai). FastlaneTool must support forwarding the `multica://` protocol for the desktop handoff.
 
-设置页头部显示自动保存状态，并提供“恢复偏好默认值”。确认后，任务默认工作区、项目和智能体恢复为已验证缓存中的首项（无缓存时等待连接），默认标签清空；面板样式、入口范围、快捷键、隐藏原有 AI 按钮及入口位置恢复安装默认值。
+## Mac WebView and permissions
 
-恢复时保留 API 地址、令牌、自建服务器列表、处理列表、站点配置、附件和当前任务草稿内容。取消确认不会执行恢复。服务器或令牌修改后需手动连接验证；若存储降级为会话或页面内存，保存状态会明确说明。
+Without `GM_xmlhttpRequest`, the script uses `FastlaneNativeNetwork` when available. Without Tampermonkey storage, it uses `FastlaneNativeStorage`, then page local or session storage. Page storage is isolated by site; cross-site settings require shared Tampermonkey or native storage. Older native bridges may require updating before uploading local files larger than 1 MiB. Browser `fetch` remains subject to the API's CORS policy.
 
-在 UI 设置中可切换侧边栏抽屉与浮窗，入口按钮可拖动并记住位置；旧位置超出当前视口时自动移回窗口内，窗口缩放或按钮文字尺寸变化时也会检查边界。抽屉打开时推开原网页及配置的详情容器，关闭后恢复；默认快捷键 **Ctrl + Shift + M**，可修改或恢复默认。页面拥有键盘事件时可切换面板；焦点在浏览器地址栏等浏览器界面时，用户脚本无法接收快捷键。
+The userscript can run on HTTPS pages (`@match https://*/*`), but capture observes only the declared APIs of enabled, matching profiles. `@connect *` allows user-configured servers and attachment domains; profile validation still restricts actual reads. Do not put tokens, cookies, private issues, or logs in the repository, screenshots, or public issues.
 
-「打开 Multica」尝试唤起已安装的桌面程序，未检测到切换时打开 [Multica 官网](https://multica.ai)。FastlaneTool 需支持 `multica://` 外部协议转发。
+## Development
 
-## Mac App WebView 与权限
-
-没有 `GM_xmlhttpRequest` 时优先使用 `FastlaneNativeNetwork`；没有油猴存储时优先使用 `FastlaneNativeStorage`，再回退到当前网站的本地/会话存储。网页存储受站点隔离，跨站共享配置需要油猴存储或新版原生共享存储桥。
-
-FastlaneTool 需提供与 `@fastlane-network`、`@fastlane-storage` 对应的原生桥，并按启用脚本的 `@connect` 授权网络目标。新版桥支持图片转传与大文件分块；旧桥对大于 1 MiB 的本地附件会提示更新。缺少桥时的网页 `fetch` 仍受目标 API 的 CORS 限制。FastlaneTool 原生代码位于独立项目，不包含在此脚本发布包中。
-
-脚本可在 HTTPS 网页运行（`@match https://*/*`），悬浮入口按显示范围决定；只有启用且匹配页面的配置才观察指定接口。`@connect *` 用于用户选择的自建 Multica 服务和配置附件域，实际捕获与图片读取仍受配置校验。请勿在仓库、截图或 Issue 中提交 Token、Cookie、私有问题或日志。
-
-## 开发与构建（3.0）
-
-需要 **Node.js 22.14.0 或更新版本**。安装依赖使用锁文件，不需要 Python 或浏览器运行时加载模块。
+Requires **Node.js 22.14.0 or newer**. The distributable is the single generated `site-multica.user.js` file. Edit `src/`, then build and commit both source and generated output.
 
 ```bash
 npm ci
-npm run build       # 从 src/ 生成根目录的可安装单文件
-npm run dev         # 监听 src/ 和 package.json，修改后自动重建
-npm test            # 先构建，再运行全部单元、模块和构建测试
-npm run check       # 校验语法、元数据及产物是否与当前源码一致
-npm run test:watch  # 独立验证真实监听重建；请勿与其他构建/测试并行
+npm run build       # Generate the installable userscript
+npm run dev         # Rebuild when source or package.json changes
+npm test            # Build and run the test suite
+npm run check       # Check syntax, metadata, and generated output
+npm run test:watch  # Test the watcher separately
 ```
 
-用户仍然只安装根目录的 `site-multica.user.js`。开发时修改 `src/`，不要手工编辑生成文件。修改后运行构建，提交源码、锁文件与生成产物；`npm run check` 会拒绝陈旧产物。分支开发时，README 的正式安装链接仍指向 main，测试当前分支应安装其本地构建产物。
+`package.json` is the version source. The release bundle has no runtime imports, CDN dependency, or `eval`. The build also creates the page-world bundle and test artifacts under `.generated/`. See the [architecture notes](./doc/architecture-v3.md) and [implementation plan](./doc/plans/2026-10-28-v3-modular-source.md).
 
-| 位置 | 职责 |
-|---|---|
-| `src/index.js`、`src/app.js` | 启动守卫、单一会话状态与生命周期协调 |
-| `src/config/` | 常量、快捷键、捕获偏好与版本入口 |
-| `src/sites/` | 内置站点配置和站点专用适配 |
-| `src/capture/` | 规则校验、匹配、字段归一化及草稿生成 |
-| `src/multica/` | 连接、请求、查重、创建与状态逻辑 |
-| `src/platform/` | 存储回退、路由/接口监听及页面世界注入 |
-| `src/attachments/` | 附件下载、压缩、上传服务 |
-| `src/history/` | 来源详情链接与站点筛选 |
-| `src/ui/` | 面板挂载、HTML、CSS、入口位置计算 |
-| `scripts/build.mjs` | Node.js + esbuild 构建、校验和开发监听 |
+## License and use
 
-`package.json` 是版本号的唯一来源，构建自动生成头部与运行时版本。安装文件名及更新地址统一为 `site-multica.user.js`；namespace、存储键和查重身份沿用旧版本。正式产物没有运行时 import、CDN 依赖或 eval/new Function；页面世界注入代码独立打包，不依赖主 bundle 中的函数名。
+Licensed under the [MIT License](./LICENSE). This is an independent third-party project with no official affiliation with Multica, BugDone, Umeng, or GitHub; their trademarks belong to their owners. The author recommends non-commercial use, while the license defines the granted rights.
 
-开发监听使用 750ms 源文件轮询，避免 Mac 文件句柄限制。正式脚本采用原子替换写入；开发 map、测试 bundle 和构建分析文件位于忽略提交的 `.generated/`。需要查看源码映射时使用 `.generated/dev/site-multica.user.js` 及相邻 map，正式安装产物不包含本机路径。
-
-核心测试加载实际模块导出；服务测试直接加载 ES 模块。部分旧事件绑定测试暂时保留源码片段适配，读取的是当前模块，不保存旧版业务代码；实际构建产物另经 Ego Lite 合成数据集成验证。
-
-详细边界见 [3.0 架构说明](./doc/architecture-v3.md)，阶段与当前步骤见 [3.0 实施计划](./doc/plans/2026-10-28-v3-modular-source.md)。
-
-3.0.0 验证：150 项测试通过；`npm run check`、离线 `npm ci`、重复构建字节一致及真实 watch 重建测试通过。Ego Lite 已验证捕获暂停恢复、站点双向开关、附件和处理列表跨站流程，测试均使用合成数据。
-
-3.0.1 修复验证：159 项测试及构建、监听重建检查通过；友盟抽屉已通过 Ego Lite 验证和人工验收。
-
-预览素材更新：运行 `node scripts/render_readme_previews.mjs /tmp/site-multica-readme-previews`，使用 Ego Lite 渲染 `profiles.html`、`task.html`、`sidebar.html`，替换 assets 中对应图片。只使用合成数据，不连接 API。
-
-## 使用声明与免责声明
-
-本项目采用 [MIT License](./LICENSE)，是独立开发的第三方工具，与 Multica、BugDone、友盟、GitHub 等平台无官方关联，相关商标归各自权利人所有。
-
-本作品仅供交流，不建议用于商业用途，使用者应依法自行承担使用本作品产生的法律责任。上述用途建议为作者倡议，授权范围仍以 MIT 协议为准。
-
-请仅处理已获授权的数据，并遵守适用法律及平台条款。提交内容、日志和附件可能发送至所配置的服务及智能体，请先检查敏感信息。软件按“现状”提供，不作任何担保；责任限制以 MIT 许可证及适用法律为准。
-
-如对本项目的内容、标识或使用方式存在权利争议，请[提交 Issue](https://github.com/bosong/site-multica-bridge/issues)或联系作者，说明具体情况，我们将核实并视情况更正或移除相关内容。
+Only process data you are authorized to use and follow applicable law and platform terms. Task content, logs, and attachments may be sent to the configured service and agents. Review sensitive data before submitting. The software is provided as is, without warranty; liability is limited as described by the MIT License and applicable law. For rights concerns, [open an issue](https://github.com/bosong/site-multica-bridge/issues) or contact the author.

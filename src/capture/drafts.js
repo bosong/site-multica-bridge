@@ -26,7 +26,8 @@ export function profileShareUrl(profile, values) {
     } catch { return ''; } // 分享链接可缺失，不能阻止信息预览或入口初始化。
   }
 
-export function buildCapturedDraft(record, profile) {
+export function buildCapturedDraft(record, profile, language = 'zh') {
+    const english=language==='en';
     const values = { siteId: record.siteId, scopeId: record.scopeId, recordId: record.recordId,
       number: record.number, title: record.title };
     const titleTemplate = values.number === undefined || values.number === null || values.number === ''
@@ -38,14 +39,16 @@ export function buildCapturedDraft(record, profile) {
     const source = locationOf(record.sourceUrl);
     const sourceUrl = source && profile.allowedOrigins.includes(source.origin) && source.protocol === 'https:' ? source.href : '';
     const blocks = (record.descriptionBlocks || []).filter(block => typeof block?.text === 'string' && block.text.trim())
-      .map(block => `${block.heading || '内容'}：\n${block.text.trim()}`);
+      .map(block => `${block.heading || (english?'Content':'内容')}${english?':':'：'}\n${block.text.trim()}`);
     const detailText = record.descriptionText || captureHtmlText(record.descriptionHtml);
     const shareUrl = profileShareUrl(profile, values);
     const attachmentLinks = (record.attachments || []).filter(item => safeURL(item.url)).map(item =>
       `${item.remoteImage || item.image ? '!' : ''}[${String(item.name).replace(/[\[\]\\\r\n]/g, '_')}](${item.url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`).join('\n');
     const customDescription=profile.draft.descriptionTemplate?.replace(/{{([A-Za-z][A-Za-z\d]*)}}/g,(_,key)=>String(({...record.fields,...values,description:detailText,sourceUrl,shareUrl,attachmentLinks})[key] ?? ''));
-    const description = [sourceMarker(sourceKey), customDescription ?? (sourceUrl ? `来源：${sourceUrl}` : ''), !customDescription && shareUrl ? `只读分享：${shareUrl}` : '', !customDescription && detailText ? `详细描述：\n${detailText}` : '', ...blocks,
-      ...(record.attachmentWarnings || []).map(warning => `附件未包含：${warning}`)].filter(Boolean).join('\n\n');
+    const description = [sourceMarker(sourceKey), customDescription ?? (sourceUrl ? `${english?'Source: ':'来源：'}${sourceUrl}` : ''), !customDescription && shareUrl ? `${english?'Read-only link: ':'只读分享：'}${shareUrl}` : '', !customDescription && detailText ? `${english?'Details:':'详细描述：'}\n${detailText}` : '', ...blocks,
+      ...(record.attachmentWarnings || []).map(warning => warning==='正文超过 20000 字符，任务中仅包含前 20000 字符；请打开来源查看完整正文'
+        ? english ? 'Description truncated: Only the first 20,000 characters are included. Open the source for the full text.' : warning
+        : `${english?'Attachment omitted: ':'附件未包含：'}${warning}`)].filter(Boolean).join('\n\n');
     return { sourceKey, siteId: record.siteId, scopeId: record.scopeId, recordId: record.recordId,
       sourceUrl, title, description, detail:record.detail === true, attachments: [...(record.attachments || [])] };
   }
@@ -56,7 +59,7 @@ export function manualFingerprint(url, text) {
     return (hash >>> 0).toString(16).padStart(8, '0');
   }
 
-export function buildManualDraft({ title, text, url }) {
+export function buildManualDraft({ title, text, url, language = 'zh' }) {
     const source = locationOf(url);
     if (source?.protocol !== 'https:' || !source.hostname) throw Error('手动捕获仅支持 HTTPS 网页');
     const selected = String(text || '').trim();
@@ -65,7 +68,7 @@ export function buildManualDraft({ title, text, url }) {
     return { siteId: 'manual', scopeId: source.origin, recordId: '', sourceKey: '',
       fingerprint: manualFingerprint(source.href, selected),
       sourceUrl: source.href, title: String(title || selected.split('\n')[0]).trim().slice(0, 180),
-      description: `来源：${source.href}\n\n选取内容：\n${selected}`, attachments: [] };
+      description: `${language==='en'?'Source: ':'来源：'}${source.href}\n\n${language==='en'?'Selected text:':'选取内容：'}\n${selected}`, attachments: [] };
   }
 
 export function buildPageCaptureDraft(profile, {title, url, text = ''}) {

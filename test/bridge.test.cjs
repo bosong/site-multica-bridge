@@ -89,7 +89,7 @@ test('刷新标签目录时保留已保存的默认标签，不静默清空创�
   const ids = ['default-project', 'task-project', 'default-agent', 'agent', 'default-label', 'task-label'];
   const elements = Object.fromEntries(ids.map(id => [id, new Select()]));
   for (const id of ['default-agent', 'agent']) elements[id].append({ value: '' });
-  const document = { createElement: () => ({ value: '', textContent: '' }) };
+  const document = { createElement: () => ({ value: '', textContent: '', dataset: {} }) };
   const root = { getElementById: id => elements[id] };
   const config = { project: '', agent: '', defaultAgent: '', label: '6ee01bdb-c3dd-4892-a8dd-f4097b70b34a' };
   const { applyCatalog } = new Function('document', 'root', 'config', 'renderAgentChoices', 'resolveProfileLabel',

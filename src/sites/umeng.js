@@ -3,12 +3,15 @@ import { locationOf, extractProfileItems } from '../capture/matching.js';
 import { normalizeCapturedRecord, recordKey, mergeCapturedRecord } from '../capture/records.js';
 import { buildCapturedDraft } from '../capture/drafts.js';
 
-export function buildUmengDraft(record, stackMode = 'summary', profile = UMENG_PROFILE) {
-    const draft = buildCapturedDraft(record, profile);
+export function buildUmengDraft(record, stackMode = 'summary', profile = UMENG_PROFILE, language = 'zh') {
+    const localizedRecord=language==='en' ? {...record,descriptionBlocks:record.descriptionBlocks?.map(block=>({
+      ...block,heading:({'应用版本':'App version','最近发生时间':'Last seen'})[block.heading] || block.heading
+    }))} : record;
+    const draft = buildCapturedDraft(localizedRecord, profile, language);
     const policy = profile.processors?.stack || { maxStacks:2,maxLines:40,maxChars:4000 };
     const behavior = (record.logs || []).filter(log => log.kind === 'behavior' && log.text);
     const stacks = (record.logs || []).filter(log => log.kind === 'stack' && log.text);
-    const logText = behavior.map(log => `行为日志 (${log.id})：\n${log.text}`).join('\n\n');
+    const logText = behavior.map(log => `${language==='en'?'Behavior log':'行为日志'} (${log.id})${language==='en'?':':'：'}\n${log.text}`).join('\n\n');
     draft.description = [draft.description, logText].filter(Boolean).join('\n\n');
     if (stackMode === 'full') {
       draft.attachments = stacks.map((log, index) => ({ name: `umeng-stack-${record.recordId}-${index + 1}-full.txt`,
@@ -19,10 +22,11 @@ export function buildUmengDraft(record, stackMode = 'summary', profile = UMENG_P
         const source = String(log.afterStack || embeddedSymbolicated?.[1] || log.originStack || log.text).trim();
         const lines = source.split(/\r?\n/);
         const excerpt = lines.slice(0, policy.maxLines).join('\n').slice(0, policy.maxChars);
-        const omitted = lines.length > policy.maxLines || source.length > excerpt.length ? '\n（其余堆栈帧已省略；可切换完整版）' : '';
-        return `堆栈 ${index + 1} · ${log.id} · ${log.afterStack || embeddedSymbolicated ? '符号化' : '原始'}\n${excerpt}${omitted}`;
+        const omitted = lines.length > policy.maxLines || source.length > excerpt.length ? (language==='en'?'\n(Remaining stack frames omitted; switch to Full)':'\n（其余堆栈帧已省略；可切换完整版）') : '';
+        const kind=log.afterStack || embeddedSymbolicated ? language==='en'?'Symbolicated':'符号化' : language==='en'?'Original':'原始';
+        return `${language==='en'?'Stack':'堆栈'} ${index + 1} · ${log.id} · ${kind}\n${excerpt}${omitted}`;
       });
-      if (stacks.length > policy.maxStacks) excerpts.push(`另有 ${stacks.length - policy.maxStacks} 种堆栈未包含；可切换完整版。`);
+      if (stacks.length > policy.maxStacks) excerpts.push(language==='en'?`${stacks.length - policy.maxStacks} more stacks omitted; switch to Full.`:`另有 ${stacks.length - policy.maxStacks} 种堆栈未包含；可切换完整版。`);
       draft.attachments = [{ name: `umeng-stack-${record.recordId}-summary.txt`,
         content: excerpts.join('\n\n'), mimeType: 'text/plain' }];
     } else draft.attachments = [];
