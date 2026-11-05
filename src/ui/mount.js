@@ -355,8 +355,9 @@ export function createMount(ctx) {
         if (!ctx.activeDraft) { ctx.message('请先捕获一条记录或选取网页文字。', 'warning'); return; }
         if (ctx.siteMode === 'umeng') {
           const record = ctx.umengState.records.get(ctx.$('capture-record').value);
-          if (record?.logDetailCoverage?.total > record.logDetailCoverage.captured)
-            ctx.message(`友盟已加载 ${record.logDetailCoverage.captured}/${record.logDetailCoverage.total} 条日志详情；未打开的明细不会包含在任务中。`, 'warning');
+          const coverage=record?.logDetailCoverage;
+          if (coverage && coverage.total > coverage.captured)
+            ctx.message(`友盟已加载 ${coverage.captured}/${coverage.total} 条日志详情；未打开的明细不会包含在任务中。`, 'warning');
         }
         ctx.taskDraft=snapshotTaskDraft(ctx.activeDraft,ctx.activeDraft.siteId==='manual'?null:ctx.activeProfile);
         const nextKey = ctx.activeDraft.sourceKey || `manual:${ctx.activeDraft.draftId}`;
