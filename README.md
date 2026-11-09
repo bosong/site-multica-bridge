@@ -4,6 +4,27 @@
 
 A userscript that turns website issues and selected page content into Multica agent tasks. It supports BugDone, Umeng APM, GitHub Issues, and manual capture on HTTPS pages. It runs in Tampermonkey and FastlaneTool Mac WebView with its native bridge.
 
+## What is Multica?
+
+[Multica](https://multica.ai) is a workspace for humans and AI agents to work as one team. You can assign an issue to an AI agent as you would assign it to a colleague; the agent picks up the task, executes it, reports progress and blockers, and hands the result back for review. Multica is source-available, self-hostable, and works with agents built on Claude Code, Codex, Cursor, GitHub Copilot, and other coding tools.
+
+This userscript connects the missing step between discovering an issue in BugDone, Umeng APM, GitHub Issues, or another web page and letting an AI agent start work. It captures the context, checks for duplicates, creates the task through the Multica API, and assigns it to the selected agent.
+
+![How Multica and Site Multica Bridge work together](./assets/multica-introduction.svg)
+
+- [Multica official website](https://multica.ai)
+- [Multica source repository](https://github.com/multica-ai/multica)
+
+## Prerequisites
+
+- A reachable Multica deployment. The official API is `https://api.multica.ai`; a self-hosted server can be configured instead.
+- A Multica API token permitted to create workspace issues, plus the workspace you intend to use. Projects, agents, labels, and dates are optional depending on your setup.
+- A browser with Tampermonkey, or the FastlaneTool Mac WebView with `FastlaneNativeNetwork` and `FastlaneNativeStorage` support.
+- Authorization to access, process, and submit the source page data. Private systems must already be signed in, and their terms of use still apply.
+- A review of the task content for tokens, cookies, secrets, and other sensitive data before it is sent to an AI agent.
+
+For private repositories, private issue trackers, or a self-hosted Multica server, verify the current browser session, network permissions, CORS configuration, or native bridge access required by your deployment.
+
 ## Preview
 
 ![Workspace and site profiles](./assets/site-profiles-preview.png)

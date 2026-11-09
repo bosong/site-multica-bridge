@@ -6,6 +6,29 @@
 
 界面默认使用英文；在「设置 → UI 设置 → 语言/Language」中选择「中文」即可立即切换，选择会保存。
 
+## Multica 是什么
+
+[Multica](https://multica.ai) 是一个面向人类与 AI 智能体协作的工作空间：用户像给同事分配工作一样把 Issue 指派给 AI Agent，智能体领取任务、执行、报告进度和阻塞，并把结果交回团队查看。它是源码公开、可自托管的多智能体任务平台，可配合 Claude Code、Codex、Cursor、GitHub Copilot 等多种 AI 编程工具使用。
+
+本脚本负责把分散在 BugDone、友盟 APM、GitHub Issues 或任意网页中的问题整理成可执行任务，再通过 Multica API 查重、创建并指派给智能体，从而补上“发现问题”和“AI 开始处理”之间的连接。
+
+![Multica 与 Site Multica Bridge 协作流程](./assets/multica-introduction.svg)
+
+- Multica 官网：[https://multica.ai](https://multica.ai)
+- Multica 源码仓库：[https://github.com/multica-ai/multica](https://github.com/multica-ai/multica)
+
+## 前置条件
+
+使用前请准备：
+
+- 一个可访问的 Multica 服务。默认使用官方地址 `https://api.multica.ai`，也可以填写已部署并可访问的自建服务器。
+- 一个具有创建工作区和 Issue 权限的 Multica API Token，以及需要使用的默认工作区。项目、智能体、标签和日期可按实际情况选填。
+- 支持油猴脚本（推荐 Tampermonkey）的浏览器；也可使用已提供 `FastlaneNativeNetwork` 与 `FastlaneNativeStorage` 原生桥的 FastlaneTool Mac WebView。
+- 对目标网页和待提交数据的访问、处理与发送权限。私有系统需先完成登录，并遵守对应平台的使用条款。
+- 提交前已确认内容中不含 Token、Cookie、密钥或其他不应发送给 AI 智能体的敏感信息。
+
+如果使用私有仓库、私有缺陷系统或自建 Multica，请确保当前浏览器会话、网络权限、CORS 配置或 Mac App 原生桥允许访问相应服务。
+
 ## 界面预览
 
 ![3.0.0 五栏工作台与站点配置示意](./assets/site-profiles-preview.png)
