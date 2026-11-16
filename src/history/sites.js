@@ -25,6 +25,72 @@ export function submittedSourceUrl(item) {
     return '';
   }
 
+export function isCurrentSourceDetail(target, current) {
+    const normalize=value=>{
+      const url=locationOf(value);
+      if(!url || url.protocol!=='https:' || url.username || url.password) return '';
+      url.searchParams.delete('m_panel_open');
+      url.searchParams.delete('m_panel_tab');
+      url.hash='';
+      url.pathname=url.pathname.replace(/\/+$/,'') || '/';
+      return url.href;
+    };
+    const targetUrl=normalize(target),currentUrl=normalize(current);
+    return !!targetUrl && targetUrl===currentUrl;
+  }
+
+export function sourceDetailOpenUrl(value) {
+    const url=locationOf(value);
+    if(!url || url.protocol!=='https:' || url.username || url.password) return '';
+    url.searchParams.set('m_panel_open','true');
+    url.searchParams.set('m_panel_tab','processing');
+    return url.href;
+  }
+
+export function panelLaunchIntent(value) {
+    const url=locationOf(value);
+    if(!url || !['https:','http:'].includes(url.protocol)) return {open:false,tab:''};
+    return {
+      open:url.searchParams.get('m_panel_open')==='true',
+      tab:url.searchParams.get('m_panel_tab')==='processing' ? 'processing' : ''
+    };
+  }
+
+export function resolvePanelLaunchState(value, saved) {
+    const tabs=new Set(['bug','multica','processing','settings','profiles']);
+    const state={
+      open:typeof saved?.open==='boolean' ? saved.open : false,
+      tab:tabs.has(saved?.tab) ? saved.tab : 'bug'
+    };
+    const url=locationOf(value);
+    if(!url || !['https:','http:'].includes(url.protocol)) return state;
+    const open=url.searchParams.get('m_panel_open');
+    if(open==='true' || open==='false') state.open=open==='true';
+    if(url.searchParams.get('m_panel_tab')==='processing') state.tab='processing';
+    return state;
+  }
+
+export function multicaIssueWebUrl(config, item) {
+    const identifier=String(item?.identifier || '').trim();
+    const workspace=String(config?.workspaceAlias || '').trim().toLowerCase();
+    if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(identifier) || !workspace) return '';
+    const api=locationOf(config?.api);
+    if(!api || !['https:','http:'].includes(api.protocol) || api.username || api.password || api.search || api.hash) return '';
+    const itemApi=item?.api ? locationOf(item.api) : null;
+    if(item?.api && (!itemApi || itemApi.origin!==api.origin)) return '';
+    if(item?.workspace && item.workspace!==config?.workspace) return '';
+    if(api.origin==='https://api.multica.ai') api.hostname='multica.ai';
+    api.pathname=`/${encodeURIComponent(workspace)}/issues/${encodeURIComponent(identifier)}`;
+    return api.href;
+  }
+
+export function multicaIssueOpenUrl(webUrl) {
+    const url=locationOf(webUrl);
+    const local=url?.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+    if(!url || url.protocol!=='https:' && !local || url.username || url.password) return '';
+    return `multica://open/issue?url=${encodeURIComponent(url.href)}`;
+  }
+
 export function processingPageSite(url, profiles) {
     const parsed=locationOf(url);
     if(!parsed || parsed.protocol!=='https:') return {key:'unknown',label:'未识别来源'};

@@ -10,7 +10,7 @@ import { buildIssueBody, issueLabelState, cacheKey, issueStatusLabel, loadSubmit
 import { validateSiteProfile, resolveProfileLabel, runProfilePostActions, assertProfileIdentityUnchanged, profileObservationChanges } from './capture/profiles.js';
 import { normalizeCapturedRecord, recordKey, collectStandardRecords } from './capture/records.js';
 import { profileShareUrl, buildCapturedDraft, buildManualDraft, buildPageCaptureDraft, manualDraftContext, buildTypedManualDraft, selectedVisibleText, capturePreviewUpdate, needsCapturedDetail, snapshotTaskDraft, chooseCapturedRecord } from './capture/drafts.js';
-import { submittedSourceUrl, processingSiteView, draftSourceDetailUrl } from './history/sites.js';
+import { submittedSourceUrl, processingSiteView, draftSourceDetailUrl, isCurrentSourceDetail, sourceDetailOpenUrl, resolvePanelLaunchState, multicaIssueWebUrl, multicaIssueOpenUrl } from './history/sites.js';
 import { buildUmengDraft, createUmengCaptureState, umengRoute, applyUmengCapture } from './sites/umeng.js';
 import { fitLaunchPosition } from './ui/geometry.js';
 import { installRouteHooks, installCaptureHooks } from './platform/hooks.js';
@@ -26,6 +26,15 @@ import { SCRIPT_VERSION } from './config/version.js';
 
 export function startApp() {
   let siteMode=siteModeForUrl(window.location.href);
+  const panelSessionKey='site-multica-bridge:panel-state:v1';
+  let panelSessionState={open:false,tab:'bug'};
+  try {panelSessionState=JSON.parse(window.sessionStorage.getItem(panelSessionKey) || 'null') || panelSessionState;} catch (_) { /* 当前标签禁用会话存储时使用默认状态 */ }
+  const initialPanelIntent=resolvePanelLaunchState(window.location.href,panelSessionState);
+  panelSessionState={...initialPanelIntent};
+  function persistPanelSessionState(patch) {
+    panelSessionState={...panelSessionState,...patch};
+    try {window.sessionStorage.setItem(panelSessionKey,JSON.stringify(panelSessionState));} catch (_) { /* 状态记忆失败不影响面板操作 */ }
+  }
   // 调试桩：仅打印阶段、数量和 HTTP 状态，不打印令牌、请求头或 Bug 正文。
   const DEBUG = true;
   
@@ -175,6 +184,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       panel.dataset.open = 'true';
     }
     if(!$('view-processing').hidden) {renderProcessing();void refreshProcessingStatuses();}
+    persistPanelSessionState({open:true});
   }
   function closePanel() {
     closeAttachmentPreview();
@@ -186,6 +196,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       panel.dataset.open = 'false';
       panelCloseTimer = setTimeout(() => { if (panel.dataset.open !== 'true') panel.hidden = true; }, pageLayout.duration() + 20);
     } else panel.hidden = true;
+    persistPanelSessionState({open:false});
   }
   function applyPanelMode(mode) {
     config.displayMode = mode === 'sidebar' ? 'sidebar' : 'floating';
@@ -822,16 +833,19 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     $('bug-action-bar').hidden = name !== 'bug';
     if (name === 'processing') { renderProcessing(); void refreshProcessingStatuses(); }
     if (name === 'profiles') $('profile-json').dispatchEvent(new Event('catalogrefresh'));
+    persistPanelSessionState({tab:name});
   }
-  function showSuccess(text) {
-    const box = $('success'); box.querySelector('.success-copy').textContent = text;
+  function showToast(text,{kind='success',title='创建成功',mark='✓',duration=5500}={}) {
+    const box = $('success');box.dataset.kind=kind;box.querySelector('.success-mark').textContent=mark;
+    box.querySelector('strong').textContent=title;box.querySelector('.success-copy').textContent = text;
     box.hidden = false; box.classList.remove('success-pop'); void box.offsetWidth; box.classList.add('success-pop');
     try { if (typeof box.showPopover === 'function' && !box.matches(':popover-open')) box.showPopover(); } catch (_) { /* 旧版 WebView 使用最高层级兜底 */ }
-    clearTimeout(showSuccess.timer); showSuccess.timer = setTimeout(() => {
+    clearTimeout(showToast.timer); showToast.timer = setTimeout(() => {
       try { if (box.matches(':popover-open')) box.hidePopover(); } catch (_) {}
       box.hidden = true;
-    }, 5500);
+    }, duration);
   }
+  function showSuccess(text) {showToast(text);}
   function renderProcessing() {
     const list = $('processing-list'); if (!list) return; list.replaceChildren(); processingRows.clear();
     const englishHistory=readValue('language','en')!=='zh';
@@ -850,25 +864,45 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     for (const item of view.items) {
       const row = document.createElement('article'); row.className = 'processing-item';
       const submittedAt=new Date(item.submittedAt);
-      const time=Number.isNaN(submittedAt.getTime()) ? '提交时间未知' : `提交于 ${submittedAt.toLocaleString('zh-CN',{hour12:false})}`;
-      row.innerHTML = `<div class="processing-main"><div class="processing-identifier"></div><div class="processing-title"></div><div class="processing-meta"></div></div><div class="processing-bottom"><div class="processing-status"></div><div class="processing-item-actions"><button class="text-button processing-delete">删除</button></div></div>`;
+      row.innerHTML = `<button class="text-button processing-delete" type="button"></button><div class="processing-main"><div class="processing-identifier"></div><div class="processing-title"></div><div class="processing-meta"></div></div><div class="processing-bottom"><div class="processing-status"></div><div class="processing-item-actions"></div></div>`;
       row.querySelector('.processing-identifier').textContent=item.identifier || item.issueId || '任务 ID 未返回';
       const title=row.querySelector('.processing-title');title.textContent=item.title || item.sourceKey || item.bugId || '未命名任务';title.title=title.textContent;
       const sourceId=item.captureSiteId || item.siteId;
       const sourceLabel=sourceId==='umeng-apm-crash' && sourceName(sourceId)==='友盟 APM' && englishHistory ? 'Umeng APM' : sourceName(sourceId);
-      row.querySelector('.processing-meta').textContent = `${sourceLabel} · ${time}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ''}`;
+      const sourceUrl=submittedSourceUrl(item),meta=row.querySelector('.processing-meta');
+      const source=document.createElement(sourceUrl?'a':'span');source.className='processing-source';source.textContent=sourceLabel;source.dataset.i18nIgnore='';
+      if(sourceUrl) {
+        source.href=sourceDetailOpenUrl(sourceUrl);source.target='_blank';source.rel='noopener noreferrer';source.title=englishHistory?'Open source issue details':'打开站点 Issue 详情';
+        source.onclick=event=>{
+          if(!isCurrentSourceDetail(sourceUrl,location.href)) return;
+          event.preventDefault();showToast(englishHistory?'This page is already the related issue detail.':'当前网页就是对应的 Issue 详情。',{
+            kind:'info',title:englishHistory?'Notice':'提示',mark:'i',duration:3000
+          });
+        };
+      }
+      const timeText=Number.isNaN(submittedAt.getTime()) ? (englishHistory?' · Submission time unknown':' · 提交时间未知')
+        : ` · ${englishHistory?'Submitted':'提交于'} ${submittedAt.toLocaleString(englishHistory?'en-CA':'zh-CN',{hour12:false})}`;
+      meta.append(source,document.createTextNode(`${timeText}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ''}`));
       const status = row.querySelector('.processing-status');
       const saved = processingStates.get(item);
       const context = `${$('api').value}:${$('workspace').value}:${connectionCacheTag($('api').value, $('token').value)}`;
       if (saved?.context === context) setProcessingStatus(status, saved.result);
       else status.textContent = item.status ? `Multica 状态：${issueStatusLabel(item.status)}（提交时）` : 'Multica 状态：待查询';
       processingRows.set(item, status);
-      const url=submittedSourceUrl(item), detail=document.createElement(url?'a':'button');
-      detail.className='text-button processing-detail';detail.textContent='去详情页>';
-      if (url) { detail.href=url;detail.target='_blank';detail.rel='noopener noreferrer';detail.title='打开关联的原始问题详情页'; }
-      else { detail.type='button';detail.disabled=true;detail.title='旧记录未保存来源链接，且无法从来源标识恢复'; }
-      row.querySelector('.processing-item-actions').prepend(detail);
-      row.querySelector('.processing-delete').onclick = () => { forgetSubmitted(item); renderProcessing(); renderBugs(); message('已从本地处理列表删除；不会删除 Multica 中的任务。'); };
+      const workspace=$('workspace').value,issueItem={...item,identifier:item.identifier || saved?.result?.issue?.identifier || ''};
+      const issueWebUrl=multicaIssueWebUrl({api:$('api').value,workspace,workspaceAlias:workspace ? $('workspace').selectedOptions[0]?.textContent || config.workspaceAlias : ''},issueItem);
+      const detail=document.createElement('button');detail.type='button';detail.className='text-button processing-detail';detail.textContent=englishHistory?'AI Issue Detail':'AI 任务详情';
+      if(issueWebUrl) {
+        detail.title=englishHistory?'Open this issue in the Multica app':'在 Multica 客户端打开此任务';
+        detail.onclick=()=>{const openUrl=multicaIssueOpenUrl(issueWebUrl);if(openUrl) window.location.assign(openUrl);};
+      } else {detail.disabled=true;detail.title=englishHistory?'Select the original service and workspace to open this issue':'请选择任务提交时的服务和工作空间';}
+      row.querySelector('.processing-item-actions').append(detail);
+      const remove=row.querySelector('.processing-delete');remove.textContent=englishHistory?'Delete':'删除';remove.title=englishHistory?'Delete local history record':'删除本地处理记录';
+      remove.onclick = () => {
+        const prompt=englishHistory?'Delete this local history record? The Multica issue will remain.':'确定删除这条本地处理记录吗？Multica 中的任务不会被删除。';
+        if(!window.confirm(prompt)) return;
+        forgetSubmitted(item);renderProcessing();renderBugs();message(englishHistory?'Local history record deleted. The Multica issue remains.':'已从本地处理列表删除；不会删除 Multica 中的任务。');
+      };
       list.append(row);
     }
   }
@@ -897,13 +931,14 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
         setProcessingStatus(el, result);
     }).finally(() => {
       processingRefreshAt = Date.now(); processingRefreshContext = `${context}:${site}`;
-      processingRefreshPromise = null; $('refresh-processing').disabled = !processingRows.size;
+      processingRefreshPromise = null;renderProcessing();
     });
     return processingRefreshPromise;
   }
   const mount=createMount({
     get siteMode(){return siteMode},
     get SCRIPT_VERSION(){return SCRIPT_VERSION},
+    get initialPanelIntent(){return initialPanelIntent},
     get debug(){return debug},
     get bugs(){return bugs},
     get capturedRecords(){return capturedRecords},

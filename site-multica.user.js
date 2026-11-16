@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site 接入 Multica
 // @namespace    local.site.multica
-// @version      3.0.3
+// @version      3.0.4
 // @description  多站点信息捕获与 Multica 智能体任务桥接
 // @updateURL    https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
 // @downloadURL  https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
@@ -1456,6 +1456,63 @@ ${selected}`,
     return "";
   }
   __name(submittedSourceUrl, "submittedSourceUrl");
+  function isCurrentSourceDetail(target, current) {
+    const normalize = /* @__PURE__ */ __name((value) => {
+      const url = locationOf(value);
+      if (!url || url.protocol !== "https:" || url.username || url.password) return "";
+      url.searchParams.delete("m_panel_open");
+      url.searchParams.delete("m_panel_tab");
+      url.hash = "";
+      url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+      return url.href;
+    }, "normalize");
+    const targetUrl = normalize(target), currentUrl = normalize(current);
+    return !!targetUrl && targetUrl === currentUrl;
+  }
+  __name(isCurrentSourceDetail, "isCurrentSourceDetail");
+  function sourceDetailOpenUrl(value) {
+    const url = locationOf(value);
+    if (!url || url.protocol !== "https:" || url.username || url.password) return "";
+    url.searchParams.set("m_panel_open", "true");
+    url.searchParams.set("m_panel_tab", "processing");
+    return url.href;
+  }
+  __name(sourceDetailOpenUrl, "sourceDetailOpenUrl");
+  function resolvePanelLaunchState(value, saved) {
+    const tabs = /* @__PURE__ */ new Set(["bug", "multica", "processing", "settings", "profiles"]);
+    const state = {
+      open: typeof saved?.open === "boolean" ? saved.open : false,
+      tab: tabs.has(saved?.tab) ? saved.tab : "bug"
+    };
+    const url = locationOf(value);
+    if (!url || !["https:", "http:"].includes(url.protocol)) return state;
+    const open = url.searchParams.get("m_panel_open");
+    if (open === "true" || open === "false") state.open = open === "true";
+    if (url.searchParams.get("m_panel_tab") === "processing") state.tab = "processing";
+    return state;
+  }
+  __name(resolvePanelLaunchState, "resolvePanelLaunchState");
+  function multicaIssueWebUrl(config, item) {
+    const identifier = String(item?.identifier || "").trim();
+    const workspace = String(config?.workspaceAlias || "").trim().toLowerCase();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(identifier) || !workspace) return "";
+    const api = locationOf(config?.api);
+    if (!api || !["https:", "http:"].includes(api.protocol) || api.username || api.password || api.search || api.hash) return "";
+    const itemApi = item?.api ? locationOf(item.api) : null;
+    if (item?.api && (!itemApi || itemApi.origin !== api.origin)) return "";
+    if (item?.workspace && item.workspace !== config?.workspace) return "";
+    if (api.origin === "https://api.multica.ai") api.hostname = "multica.ai";
+    api.pathname = `/${encodeURIComponent(workspace)}/issues/${encodeURIComponent(identifier)}`;
+    return api.href;
+  }
+  __name(multicaIssueWebUrl, "multicaIssueWebUrl");
+  function multicaIssueOpenUrl(webUrl) {
+    const url = locationOf(webUrl);
+    const local = url?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (!url || url.protocol !== "https:" && !local || url.username || url.password) return "";
+    return `multica://open/issue?url=${encodeURIComponent(url.href)}`;
+  }
+  __name(multicaIssueOpenUrl, "multicaIssueOpenUrl");
   function processingPageSite(url, profiles) {
     const parsed = locationOf(url);
     if (!parsed || parsed.protocol !== "https:") return { key: "unknown", label: "未识别来源" };
@@ -1906,6 +1963,8 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
 #panel select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px}
 @media(forced-colors:active){#panel select:not([multiple]){appearance:auto;-webkit-appearance:auto;background-image:none}}
 @media(max-width:520px){.setting-row{flex-direction:column;align-items:stretch;gap:8px}.setting-control{align-self:stretch}.setting-control select,.setting-control select#language{width:100%}.setting-control.switch{align-self:flex-end}.setting-control.segmented{align-self:flex-start}.shortcut-control{justify-content:flex-start}}
+.processing-item{position:relative}.processing-identifier{padding-right:44px}.processing-source{color:inherit;text-decoration:none}.processing-source[href]{cursor:pointer}.processing-source[href]:hover,.processing-source[href]:focus-visible{text-decoration:underline;text-underline-offset:2px;color:#64748b}.processing-delete{position:absolute;top:10px;right:12px;z-index:1;padding:3px 6px!important;color:#dc2626!important;font-size:12px;line-height:1.4!important;border-radius:6px}.processing-delete:hover,.processing-delete:focus-visible{color:#b91c1c!important;background:#fef2f2;text-decoration:none!important}
+.success[data-kind=info]{border-color:#bfdbfe;box-shadow:0 18px 55px #1d4ed825}.success[data-kind=info] .success-mark{background:#3b82f6}.success[data-kind=info] strong{color:#1d4ed8}
 `;
 
   // src/ui/panel.html
@@ -2435,7 +2494,7 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
   __name(createLocalizer, "createLocalizer");
 
   // .generated/version.js
-  var SCRIPT_VERSION = "3.0.3";
+  var SCRIPT_VERSION = "3.0.4";
 
   // src/ui/mount.js
   function createMount(ctx) {
@@ -3151,7 +3210,8 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
         ctx.$("api").dispatchEvent(new Event("change"));
         ctx.message("自建服务已添加并保存，请手动连接。", "success");
       });
-      ctx.switchTab("bug");
+      ctx.switchTab(ctx.initialPanelIntent.tab || "bug");
+      if (ctx.initialPanelIntent.open) ctx.openPanel();
       ctx.$("bug").onchange = () => {
         ctx.currentId = ctx.$("bug").value;
         ctx.$("bug").dataset.manual = String(!ctx.currentId);
@@ -3926,6 +3986,22 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
   // src/app.js
   function startApp() {
     let siteMode = siteModeForUrl(window.location.href);
+    const panelSessionKey = "site-multica-bridge:panel-state:v1";
+    let panelSessionState = { open: false, tab: "bug" };
+    try {
+      panelSessionState = JSON.parse(window.sessionStorage.getItem(panelSessionKey) || "null") || panelSessionState;
+    } catch (_) {
+    }
+    const initialPanelIntent = resolvePanelLaunchState(window.location.href, panelSessionState);
+    panelSessionState = { ...initialPanelIntent };
+    function persistPanelSessionState(patch) {
+      panelSessionState = { ...panelSessionState, ...patch };
+      try {
+        window.sessionStorage.setItem(panelSessionKey, JSON.stringify(panelSessionState));
+      } catch (_) {
+      }
+    }
+    __name(persistPanelSessionState, "persistPanelSessionState");
     const DEBUG = true;
     function debug(stage, data = {}, level = "info") {
       if (DEBUG) console[level](`[网页→Multica] ${stage}`, data);
@@ -4123,6 +4199,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         renderProcessing();
         void refreshProcessingStatuses();
       }
+      persistPanelSessionState({ open: true });
     }
     __name(openPanel, "openPanel");
     function closePanel() {
@@ -4137,6 +4214,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
           if (panel.dataset.open !== "true") panel.hidden = true;
         }, pageLayout.duration() + 20);
       } else panel.hidden = true;
+      persistPanelSessionState({ open: false });
     }
     __name(closePanel, "closePanel");
     function applyPanelMode(mode) {
@@ -5015,10 +5093,14 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         void refreshProcessingStatuses();
       }
       if (name === "profiles") $("profile-json").dispatchEvent(new Event("catalogrefresh"));
+      persistPanelSessionState({ tab: name });
     }
     __name(switchTab, "switchTab");
-    function showSuccess(text) {
+    function showToast(text, { kind = "success", title = "创建成功", mark = "✓", duration = 5500 } = {}) {
       const box = $("success");
+      box.dataset.kind = kind;
+      box.querySelector(".success-mark").textContent = mark;
+      box.querySelector("strong").textContent = title;
       box.querySelector(".success-copy").textContent = text;
       box.hidden = false;
       box.classList.remove("success-pop");
@@ -5028,14 +5110,18 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         if (typeof box.showPopover === "function" && !box.matches(":popover-open")) box.showPopover();
       } catch (_) {
       }
-      clearTimeout(showSuccess.timer);
-      showSuccess.timer = setTimeout(() => {
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => {
         try {
           if (box.matches(":popover-open")) box.hidePopover();
         } catch (_) {
         }
         box.hidden = true;
-      }, 5500);
+      }, duration);
+    }
+    __name(showToast, "showToast");
+    function showSuccess(text) {
+      showToast(text);
     }
     __name(showSuccess, "showSuccess");
     function renderProcessing() {
@@ -5071,40 +5157,69 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         const row = document.createElement("article");
         row.className = "processing-item";
         const submittedAt = new Date(item.submittedAt);
-        const time = Number.isNaN(submittedAt.getTime()) ? "提交时间未知" : `提交于 ${submittedAt.toLocaleString("zh-CN", { hour12: false })}`;
-        row.innerHTML = `<div class="processing-main"><div class="processing-identifier"></div><div class="processing-title"></div><div class="processing-meta"></div></div><div class="processing-bottom"><div class="processing-status"></div><div class="processing-item-actions"><button class="text-button processing-delete">删除</button></div></div>`;
+        row.innerHTML = `<button class="text-button processing-delete" type="button"></button><div class="processing-main"><div class="processing-identifier"></div><div class="processing-title"></div><div class="processing-meta"></div></div><div class="processing-bottom"><div class="processing-status"></div><div class="processing-item-actions"></div></div>`;
         row.querySelector(".processing-identifier").textContent = item.identifier || item.issueId || "任务 ID 未返回";
         const title = row.querySelector(".processing-title");
         title.textContent = item.title || item.sourceKey || item.bugId || "未命名任务";
         title.title = title.textContent;
         const sourceId = item.captureSiteId || item.siteId;
         const sourceLabel = sourceId === "umeng-apm-crash" && sourceName(sourceId) === "友盟 APM" && englishHistory ? "Umeng APM" : sourceName(sourceId);
-        row.querySelector(".processing-meta").textContent = `${sourceLabel} · ${time}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ""}`;
+        const sourceUrl = submittedSourceUrl(item), meta = row.querySelector(".processing-meta");
+        const source = document.createElement(sourceUrl ? "a" : "span");
+        source.className = "processing-source";
+        source.textContent = sourceLabel;
+        source.dataset.i18nIgnore = "";
+        if (sourceUrl) {
+          source.href = sourceDetailOpenUrl(sourceUrl);
+          source.target = "_blank";
+          source.rel = "noopener noreferrer";
+          source.title = englishHistory ? "Open source issue details" : "打开站点 Issue 详情";
+          source.onclick = (event) => {
+            if (!isCurrentSourceDetail(sourceUrl, location.href)) return;
+            event.preventDefault();
+            showToast(englishHistory ? "This page is already the related issue detail." : "当前网页就是对应的 Issue 详情。", {
+              kind: "info",
+              title: englishHistory ? "Notice" : "提示",
+              mark: "i",
+              duration: 3e3
+            });
+          };
+        }
+        const timeText = Number.isNaN(submittedAt.getTime()) ? englishHistory ? " · Submission time unknown" : " · 提交时间未知" : ` · ${englishHistory ? "Submitted" : "提交于"} ${submittedAt.toLocaleString(englishHistory ? "en-CA" : "zh-CN", { hour12: false })}`;
+        meta.append(source, document.createTextNode(`${timeText}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ""}`));
         const status = row.querySelector(".processing-status");
         const saved = processingStates.get(item);
         const context = `${$("api").value}:${$("workspace").value}:${connectionCacheTag($("api").value, $("token").value)}`;
         if (saved?.context === context) setProcessingStatus(status, saved.result);
         else status.textContent = item.status ? `Multica 状态：${issueStatusLabel(item.status)}（提交时）` : "Multica 状态：待查询";
         processingRows.set(item, status);
-        const url = submittedSourceUrl(item), detail = document.createElement(url ? "a" : "button");
+        const workspace = $("workspace").value, issueItem = { ...item, identifier: item.identifier || saved?.result?.issue?.identifier || "" };
+        const issueWebUrl = multicaIssueWebUrl({ api: $("api").value, workspace, workspaceAlias: workspace ? $("workspace").selectedOptions[0]?.textContent || config.workspaceAlias : "" }, issueItem);
+        const detail = document.createElement("button");
+        detail.type = "button";
         detail.className = "text-button processing-detail";
-        detail.textContent = "去详情页>";
-        if (url) {
-          detail.href = url;
-          detail.target = "_blank";
-          detail.rel = "noopener noreferrer";
-          detail.title = "打开关联的原始问题详情页";
+        detail.textContent = englishHistory ? "AI Issue Detail" : "AI 任务详情";
+        if (issueWebUrl) {
+          detail.title = englishHistory ? "Open this issue in the Multica app" : "在 Multica 客户端打开此任务";
+          detail.onclick = () => {
+            const openUrl = multicaIssueOpenUrl(issueWebUrl);
+            if (openUrl) window.location.assign(openUrl);
+          };
         } else {
-          detail.type = "button";
           detail.disabled = true;
-          detail.title = "旧记录未保存来源链接，且无法从来源标识恢复";
+          detail.title = englishHistory ? "Select the original service and workspace to open this issue" : "请选择任务提交时的服务和工作空间";
         }
-        row.querySelector(".processing-item-actions").prepend(detail);
-        row.querySelector(".processing-delete").onclick = () => {
+        row.querySelector(".processing-item-actions").append(detail);
+        const remove = row.querySelector(".processing-delete");
+        remove.textContent = englishHistory ? "Delete" : "删除";
+        remove.title = englishHistory ? "Delete local history record" : "删除本地处理记录";
+        remove.onclick = () => {
+          const prompt = englishHistory ? "Delete this local history record? The Multica issue will remain." : "确定删除这条本地处理记录吗？Multica 中的任务不会被删除。";
+          if (!window.confirm(prompt)) return;
           forgetSubmitted(item);
           renderProcessing();
           renderBugs();
-          message("已从本地处理列表删除；不会删除 Multica 中的任务。");
+          message(englishHistory ? "Local history record deleted. The Multica issue remains." : "已从本地处理列表删除；不会删除 Multica 中的任务。");
         };
         list.append(row);
       }
@@ -5151,7 +5266,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         processingRefreshAt = Date.now();
         processingRefreshContext = `${context}:${site}`;
         processingRefreshPromise = null;
-        $("refresh-processing").disabled = !processingRows.size;
+        renderProcessing();
       });
       return processingRefreshPromise;
     }
@@ -5162,6 +5277,9 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       },
       get SCRIPT_VERSION() {
         return SCRIPT_VERSION;
+      },
+      get initialPanelIntent() {
+        return initialPanelIntent;
       },
       get debug() {
         return debug;

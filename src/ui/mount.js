@@ -478,7 +478,8 @@ export function createMount(ctx) {
       ctx.$('api').dispatchEvent(new Event('change'));
       ctx.message('自建服务已添加并保存，请手动连接。', 'success');
     });
-    ctx.switchTab('bug');
+    ctx.switchTab(ctx.initialPanelIntent.tab || 'bug');
+    if(ctx.initialPanelIntent.open) ctx.openPanel();
     ctx.$('bug').onchange = () => {
       ctx.currentId = ctx.$('bug').value; ctx.$('bug').dataset.manual = String(!ctx.currentId);
       if (ctx.currentId) ctx.preview();
