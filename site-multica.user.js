@@ -1460,8 +1460,6 @@ ${selected}`,
     const normalize = /* @__PURE__ */ __name((value) => {
       const url = locationOf(value);
       if (!url || url.protocol !== "https:" || url.username || url.password) return "";
-      url.searchParams.delete("m_panel_open");
-      url.searchParams.delete("m_panel_tab");
       url.hash = "";
       url.pathname = url.pathname.replace(/\/+$/, "") || "/";
       return url.href;
@@ -1470,26 +1468,33 @@ ${selected}`,
     return !!targetUrl && targetUrl === currentUrl;
   }
   __name(isCurrentSourceDetail, "isCurrentSourceDetail");
-  function sourceDetailOpenUrl(value) {
-    const url = locationOf(value);
-    if (!url || url.protocol !== "https:" || url.username || url.password) return "";
-    url.searchParams.set("m_panel_open", "true");
-    url.searchParams.set("m_panel_tab", "processing");
-    return url.href;
+  var PANEL_HANDOFF_NAME = "site-multica-bridge:panel-handoff:v1:processing";
+  function panelHandoffState(value) {
+    return value === PANEL_HANDOFF_NAME ? { open: true, tab: "processing" } : null;
   }
-  __name(sourceDetailOpenUrl, "sourceDetailOpenUrl");
-  function resolvePanelLaunchState(value, saved) {
+  __name(panelHandoffState, "panelHandoffState");
+  function openSourceDetailWindow(value, openWindow) {
+    const url = locationOf(value);
+    if (!url || url.protocol !== "https:" || url.username || url.password || typeof openWindow !== "function") return false;
+    const target = openWindow("about:blank", "_blank");
+    if (!target) return false;
+    try {
+      target.name = PANEL_HANDOFF_NAME;
+      target.opener = null;
+      target.location.replace(url.href);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  __name(openSourceDetailWindow, "openSourceDetailWindow");
+  function resolvePanelLaunchState(saved, handoff) {
     const tabs = /* @__PURE__ */ new Set(["bug", "multica", "processing", "settings", "profiles"]);
     const state = {
       open: typeof saved?.open === "boolean" ? saved.open : false,
       tab: tabs.has(saved?.tab) ? saved.tab : "bug"
     };
-    const url = locationOf(value);
-    if (!url || !["https:", "http:"].includes(url.protocol)) return state;
-    const open = url.searchParams.get("m_panel_open");
-    if (open === "true" || open === "false") state.open = open === "true";
-    if (url.searchParams.get("m_panel_tab") === "processing") state.tab = "processing";
-    return state;
+    return handoff?.open === true && handoff?.tab === "processing" ? { open: true, tab: "processing" } : state;
   }
   __name(resolvePanelLaunchState, "resolvePanelLaunchState");
   function multicaIssueWebUrl(config, item) {
@@ -3992,7 +3997,13 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       panelSessionState = JSON.parse(window.sessionStorage.getItem(panelSessionKey) || "null") || panelSessionState;
     } catch (_) {
     }
-    const initialPanelIntent = resolvePanelLaunchState(window.location.href, panelSessionState);
+    let panelHandoff = null;
+    try {
+      panelHandoff = panelHandoffState(window.name);
+      if (panelHandoff) window.name = "";
+    } catch (_) {
+    }
+    const initialPanelIntent = resolvePanelLaunchState(panelSessionState, panelHandoff);
     panelSessionState = { ...initialPanelIntent };
     function persistPanelSessionState(patch) {
       panelSessionState = { ...panelSessionState, ...patch };
@@ -5170,19 +5181,22 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         source.textContent = sourceLabel;
         source.dataset.i18nIgnore = "";
         if (sourceUrl) {
-          source.href = sourceDetailOpenUrl(sourceUrl);
+          source.href = sourceUrl;
           source.target = "_blank";
           source.rel = "noopener noreferrer";
           source.title = englishHistory ? "Open source issue details" : "打开站点 Issue 详情";
           source.onclick = (event) => {
-            if (!isCurrentSourceDetail(sourceUrl, location.href)) return;
-            event.preventDefault();
-            showToast(englishHistory ? "This page is already the related issue detail." : "当前网页就是对应的 Issue 详情。", {
-              kind: "info",
-              title: englishHistory ? "Notice" : "提示",
-              mark: "i",
-              duration: 3e3
-            });
+            if (isCurrentSourceDetail(sourceUrl, location.href)) {
+              event.preventDefault();
+              showToast(englishHistory ? "This page is already the related issue detail." : "当前网页就是对应的 Issue 详情。", {
+                kind: "info",
+                title: englishHistory ? "Notice" : "提示",
+                mark: "i",
+                duration: 3e3
+              });
+              return;
+            }
+            if (openSourceDetailWindow(sourceUrl, (...args) => window.open(...args))) event.preventDefault();
           };
         }
         const timeText = Number.isNaN(submittedAt.getTime()) ? englishHistory ? " · Submission time unknown" : " · 提交时间未知" : ` · ${englishHistory ? "Submitted" : "提交于"} ${submittedAt.toLocaleString(englishHistory ? "en-CA" : "zh-CN", { hour12: false })}`;

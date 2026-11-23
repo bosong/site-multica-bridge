@@ -29,8 +29,6 @@ export function isCurrentSourceDetail(target, current) {
     const normalize=value=>{
       const url=locationOf(value);
       if(!url || url.protocol!=='https:' || url.username || url.password) return '';
-      url.searchParams.delete('m_panel_open');
-      url.searchParams.delete('m_panel_tab');
       url.hash='';
       url.pathname=url.pathname.replace(/\/+$/,'') || '/';
       return url.href;
@@ -39,35 +37,32 @@ export function isCurrentSourceDetail(target, current) {
     return !!targetUrl && targetUrl===currentUrl;
   }
 
-export function sourceDetailOpenUrl(value) {
-    const url=locationOf(value);
-    if(!url || url.protocol!=='https:' || url.username || url.password) return '';
-    url.searchParams.set('m_panel_open','true');
-    url.searchParams.set('m_panel_tab','processing');
-    return url.href;
+const PANEL_HANDOFF_NAME='site-multica-bridge:panel-handoff:v1:processing';
+
+export function panelHandoffState(value) {
+    return value===PANEL_HANDOFF_NAME ? {open:true,tab:'processing'} : null;
   }
 
-export function panelLaunchIntent(value) {
+export function openSourceDetailWindow(value, openWindow) {
     const url=locationOf(value);
-    if(!url || !['https:','http:'].includes(url.protocol)) return {open:false,tab:''};
-    return {
-      open:url.searchParams.get('m_panel_open')==='true',
-      tab:url.searchParams.get('m_panel_tab')==='processing' ? 'processing' : ''
-    };
+    if(!url || url.protocol!=='https:' || url.username || url.password || typeof openWindow!=='function') return false;
+    const target=openWindow('about:blank','_blank');
+    if(!target) return false;
+    try {
+      target.name=PANEL_HANDOFF_NAME;
+      target.opener=null;
+      target.location.replace(url.href);
+      return true;
+    } catch (_) { return false; }
   }
 
-export function resolvePanelLaunchState(value, saved) {
+export function resolvePanelLaunchState(saved, handoff) {
     const tabs=new Set(['bug','multica','processing','settings','profiles']);
     const state={
       open:typeof saved?.open==='boolean' ? saved.open : false,
       tab:tabs.has(saved?.tab) ? saved.tab : 'bug'
     };
-    const url=locationOf(value);
-    if(!url || !['https:','http:'].includes(url.protocol)) return state;
-    const open=url.searchParams.get('m_panel_open');
-    if(open==='true' || open==='false') state.open=open==='true';
-    if(url.searchParams.get('m_panel_tab')==='processing') state.tab='processing';
-    return state;
+    return handoff?.open===true && handoff?.tab==='processing' ? {open:true,tab:'processing'} : state;
   }
 
 export function multicaIssueWebUrl(config, item) {

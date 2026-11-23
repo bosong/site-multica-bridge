@@ -32,23 +32,26 @@ test('当前页面与来源详情一致时识别为同一Issue，忽略锚点和
  assert.equal(core.isCurrentSourceDetail('https://github.com/example/demo/issues/42','https://github.com/example/demo/issues/43'),false);
  assert.equal(core.isCurrentSourceDetail('javascript:alert(1)','https://github.com/example/demo/issues/42'),false);
 });
-test('来源Issue链接追加面板展开和处理列表参数，并保留原查询与锚点',()=>{
- assert.equal(typeof core.sourceDetailOpenUrl,'function');
- assert.equal(core.sourceDetailOpenUrl('https://github.com/example/demo/issues/42?notification_referrer_id=abc#issuecomment-1'),'https://github.com/example/demo/issues/42?notification_referrer_id=abc&m_panel_open=true&m_panel_tab=processing#issuecomment-1');
- assert.equal(core.sourceDetailOpenUrl('https://github.com/example/demo/issues/42?m_panel_open=true&m_panel_tab=processing'),'https://github.com/example/demo/issues/42?m_panel_open=true&m_panel_tab=processing');
- assert.equal(core.sourceDetailOpenUrl('javascript:alert(1)'),'');
+test('来源Issue在干净的新标签页地址中打开，并携带一次性面板交接标记',()=>{
+ let openedArgs,replaceUrl='';
+ const target={name:'',opener:{},location:{replace:value=>{replaceUrl=value;}}};
+ assert.equal(core.openSourceDetailWindow('https://github.com/example/demo/issues/42?notification_referrer_id=abc#issuecomment-1',(...args)=>{openedArgs=args;return target;}),true);
+ assert.deepEqual(openedArgs,['about:blank','_blank']);
+ assert.equal(replaceUrl,'https://github.com/example/demo/issues/42?notification_referrer_id=abc#issuecomment-1');
+ assert.equal(target.name,'site-multica-bridge:panel-handoff:v1:processing');
+ assert.equal(target.opener,null);
+ assert.equal(core.openSourceDetailWindow('javascript:alert(1)',()=>target),false);
 });
-test('目标页面只根据明确有效的参数展开面板并选择处理列表',()=>{
- assert.deepEqual(core.panelLaunchIntent('https://github.com/example/demo/issues/42?m_panel_open=true&m_panel_tab=processing'),{open:true,tab:'processing'});
- assert.deepEqual(core.panelLaunchIntent('https://github.com/example/demo/issues/42?m_panel_tab=processing'),{open:false,tab:'processing'});
- assert.deepEqual(core.panelLaunchIntent('https://github.com/example/demo/issues/42?m_panel_open=1&m_panel_tab=settings'),{open:false,tab:''});
+test('目标页只接受工具生成的一次性交接标记',()=>{
+ assert.deepEqual(core.panelHandoffState('site-multica-bridge:panel-handoff:v1:processing'),{open:true,tab:'processing'});
+ assert.equal(core.panelHandoffState('processing'),null);
+ assert.equal(core.panelHandoffState('site-multica-bridge:panel-handoff:v2:processing'),null);
 });
-test('刷新页面恢复当前标签页的面板开关和Tab，URL参数按字段优先',()=>{
+test('刷新页面恢复当前标签页状态，一次性交接状态优先',()=>{
  assert.equal(typeof core.resolvePanelLaunchState,'function');
- assert.deepEqual(core.resolvePanelLaunchState('https://github.com/example/demo/issues/42',{open:true,tab:'settings'}),{open:true,tab:'settings'});
- assert.deepEqual(core.resolvePanelLaunchState('https://github.com/example/demo/issues/42?m_panel_tab=processing',{open:true,tab:'settings'}),{open:true,tab:'processing'});
- assert.deepEqual(core.resolvePanelLaunchState('https://github.com/example/demo/issues/42?m_panel_open=true',{open:false,tab:'profiles'}),{open:true,tab:'profiles'});
- assert.deepEqual(core.resolvePanelLaunchState('https://github.com/example/demo/issues/42',{open:'yes',tab:'unknown'}),{open:false,tab:'bug'});
+ assert.deepEqual(core.resolvePanelLaunchState({open:true,tab:'settings'},null),{open:true,tab:'settings'});
+ assert.deepEqual(core.resolvePanelLaunchState({open:false,tab:'profiles'},{open:true,tab:'processing'}),{open:true,tab:'processing'});
+ assert.deepEqual(core.resolvePanelLaunchState({open:'yes',tab:'unknown'},null),{open:false,tab:'bug'});
 });
 test('AI任务详情使用设置中的服务、工作空间和任务编号生成客户端地址',()=>{
  assert.equal(core.multicaIssueWebUrl({api:'https://api.multica.ai',workspaceAlias:'Emapp'},{identifier:'EMAP-33'}),'https://multica.ai/emapp/issues/EMAP-33');

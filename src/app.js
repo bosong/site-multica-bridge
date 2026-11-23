@@ -10,7 +10,7 @@ import { buildIssueBody, issueLabelState, cacheKey, issueStatusLabel, loadSubmit
 import { validateSiteProfile, resolveProfileLabel, runProfilePostActions, assertProfileIdentityUnchanged, profileObservationChanges } from './capture/profiles.js';
 import { normalizeCapturedRecord, recordKey, collectStandardRecords } from './capture/records.js';
 import { profileShareUrl, buildCapturedDraft, buildManualDraft, buildPageCaptureDraft, manualDraftContext, buildTypedManualDraft, selectedVisibleText, capturePreviewUpdate, needsCapturedDetail, snapshotTaskDraft, chooseCapturedRecord } from './capture/drafts.js';
-import { submittedSourceUrl, processingSiteView, draftSourceDetailUrl, isCurrentSourceDetail, sourceDetailOpenUrl, resolvePanelLaunchState, multicaIssueWebUrl, multicaIssueOpenUrl } from './history/sites.js';
+import { submittedSourceUrl, processingSiteView, draftSourceDetailUrl, isCurrentSourceDetail, panelHandoffState, openSourceDetailWindow, resolvePanelLaunchState, multicaIssueWebUrl, multicaIssueOpenUrl } from './history/sites.js';
 import { buildUmengDraft, createUmengCaptureState, umengRoute, applyUmengCapture } from './sites/umeng.js';
 import { fitLaunchPosition } from './ui/geometry.js';
 import { installRouteHooks, installCaptureHooks } from './platform/hooks.js';
@@ -29,7 +29,9 @@ export function startApp() {
   const panelSessionKey='site-multica-bridge:panel-state:v1';
   let panelSessionState={open:false,tab:'bug'};
   try {panelSessionState=JSON.parse(window.sessionStorage.getItem(panelSessionKey) || 'null') || panelSessionState;} catch (_) { /* 当前标签禁用会话存储时使用默认状态 */ }
-  const initialPanelIntent=resolvePanelLaunchState(window.location.href,panelSessionState);
+  let panelHandoff=null;
+  try {panelHandoff=panelHandoffState(window.name);if(panelHandoff) window.name='';} catch (_) { /* 无法读取窗口名时仅恢复刷新前状态 */ }
+  const initialPanelIntent=resolvePanelLaunchState(panelSessionState,panelHandoff);
   panelSessionState={...initialPanelIntent};
   function persistPanelSessionState(patch) {
     panelSessionState={...panelSessionState,...patch};
@@ -872,12 +874,14 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       const sourceUrl=submittedSourceUrl(item),meta=row.querySelector('.processing-meta');
       const source=document.createElement(sourceUrl?'a':'span');source.className='processing-source';source.textContent=sourceLabel;source.dataset.i18nIgnore='';
       if(sourceUrl) {
-        source.href=sourceDetailOpenUrl(sourceUrl);source.target='_blank';source.rel='noopener noreferrer';source.title=englishHistory?'Open source issue details':'打开站点 Issue 详情';
+        source.href=sourceUrl;source.target='_blank';source.rel='noopener noreferrer';source.title=englishHistory?'Open source issue details':'打开站点 Issue 详情';
         source.onclick=event=>{
-          if(!isCurrentSourceDetail(sourceUrl,location.href)) return;
-          event.preventDefault();showToast(englishHistory?'This page is already the related issue detail.':'当前网页就是对应的 Issue 详情。',{
-            kind:'info',title:englishHistory?'Notice':'提示',mark:'i',duration:3000
-          });
+          if(isCurrentSourceDetail(sourceUrl,location.href)) {
+            event.preventDefault();showToast(englishHistory?'This page is already the related issue detail.':'当前网页就是对应的 Issue 详情。',{
+              kind:'info',title:englishHistory?'Notice':'提示',mark:'i',duration:3000
+            });return;
+          }
+          if(openSourceDetailWindow(sourceUrl,(...args)=>window.open(...args))) event.preventDefault();
         };
       }
       const timeText=Number.isNaN(submittedAt.getTime()) ? (englishHistory?' · Submission time unknown':' · 提交时间未知')
