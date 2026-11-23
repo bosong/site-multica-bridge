@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
+  <title id="title">How Multica and Site Multica Bridge work together</title>
+  <desc id="desc">The bridge captures website issues and creates Multica tasks for AI agents, then tracks progress and results.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7faff"/>
+      <stop offset="1" stop-color="#eef5ff"/>
+    </linearGradient>
+    <linearGradient id="bridge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f6ff3"/>
+      <stop offset="1" stop-color="#1958dc"/>
+    </linearGradient>
+    <linearGradient id="agent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101d35"/>
+      <stop offset="1" stop-color="#172d54"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#1c3b68" flood-opacity=".12"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1c3b68" flood-opacity=".10"/>
+    </filter>
+    <style>
+      .eyebrow{font:700 15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;letter-spacing:2.5px;fill:#2a67e9}
+      .title{font:750 40px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#17243b;letter-spacing:-1.4px}
+      .subtitle{font:400 19px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#64748b}
+      .label{font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#6d7f98;letter-spacing:.7px}
+      .card-title{font:700 23px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#1b2940}
+      .card-copy{font:400 15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#708198}
+      .pill{font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#49637f}
+      .flow{font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#58708f}
+      .agent{font:650 15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#dce9ff}
+      .white{font:700 18px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#fff}
+      .white-small{font:400 14px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#c4d6f3}
+      .status{font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#d6e8ff}
+      .foot{font:500 13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;fill:#8090a6}
+    </style>
+  </defs>
+
+  <rect width="1440" height="760" rx="32" fill="url(#bg)"/>
+  <circle cx="1310" cy="86" r="150" fill="#dceaff" opacity=".55"/>
+  <circle cx="130" cy="706" r="128" fill="#e0edff" opacity=".75"/>
+
+  <text x="72" y="78" class="eyebrow">SITE → MULTICA BRIDGE</text>
+  <text x="72" y="130" class="title">Turn website issues into AI work</text>
+  <text x="72" y="169" class="subtitle">Capture context, check duplicates, and assign tasks in Multica.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="72" y="224" width="356" height="338" rx="24" fill="#fff"/>
+    <text x="102" y="262" class="label">01 · ISSUE SOURCES</text>
+    <text x="102" y="302" class="card-title">Sites and tools</text>
+    <text x="102" y="330" class="card-copy">Keep details, logs, images, and source links.</text>
+
+    <g filter="url(#soft)">
+      <rect x="100" y="361" width="300" height="56" rx="14" fill="#f7f9fc" stroke="#e3eaf4"/>
+      <circle cx="128" cy="389" r="15" fill="#fff1ed"/>
+      <path d="M122 382h12M122 389h8M122 396h6" fill="none" stroke="#f26b4e" stroke-width="2.2" stroke-linecap="round"/>
+      <text x="156" y="386" class="card-title" font-size="16">BugDone</text>
+      <text x="156" y="404" class="card-copy" font-size="12">Issues, details, and screenshots</text>
+    </g>
+    <g filter="url(#soft)">
+      <rect x="100" y="429" width="300" height="56" rx="14" fill="#f7f9fc" stroke="#e3eaf4"/>
+      <circle cx="128" cy="457" r="15" fill="#eef4ff"/>
+      <circle cx="128" cy="457" r="7" fill="none" stroke="#3272e8" stroke-width="2.2"/>
+      <path d="M128 450v-4M128 468v-4M121 457h-4M139 457h-4" stroke="#3272e8" stroke-width="2.2" stroke-linecap="round"/>
+      <text x="156" y="454" class="card-title" font-size="16">Umeng APM</text>
+      <text x="156" y="472" class="card-copy" font-size="12">Crashes, logs, and stack traces</text>
+    </g>
+    <g filter="url(#soft)">
+      <rect x="100" y="497" width="300" height="45" rx="14" fill="#f7f9fc" stroke="#e3eaf4"/>
+      <circle cx="128" cy="519" r="14" fill="#edf2f7"/>
+      <path d="M121 524c4-10 10-10 14 0" fill="none" stroke="#40516a" stroke-width="2.2" stroke-linecap="round"/>
+      <text x="156" y="524" class="pill">GitHub Issues and other sites</text>
+    </g>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="512" y="198" width="364" height="390" rx="28" fill="url(#bridge)"/>
+    <rect x="543" y="226" width="82" height="26" rx="13" fill="#fff" opacity=".16"/>
+    <text x="560" y="244" class="white-small" font-weight="700">BRIDGE</text>
+    <text x="543" y="306" class="white" font-size="27">Site Multica Bridge</text>
+    <text x="543" y="335" class="white-small">Userscript / FastlaneTool WebView</text>
+
+    <circle cx="568" cy="389" r="22" fill="#fff" opacity=".14"/>
+    <path d="M558 389l7 7 14-16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="604" y="386" class="white-small" font-size="16" fill="#fff" font-weight="650">Site specific capture</text>
+    <text x="604" y="407" class="white-small">API, text, and manual entry</text>
+
+    <circle cx="568" cy="456" r="22" fill="#fff" opacity=".14"/>
+    <path d="M559 456h18M568 447v18" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+    <text x="604" y="453" class="white-small" font-size="16" fill="#fff" font-weight="650">Editable task drafts</text>
+    <text x="604" y="474" class="white-small">Status, priority, project, files</text>
+
+    <circle cx="568" cy="523" r="22" fill="#fff" opacity=".14"/>
+    <path d="M560 516h16v14h-16zM564 512h8M563 524h10" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+    <text x="604" y="520" class="white-small" font-size="16" fill="#fff" font-weight="650">Check before creating</text>
+    <text x="604" y="541" class="white-small">Reuse existing tasks when found</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="968" y="190" width="400" height="402" rx="28" fill="url(#agent)"/>
+    <circle cx="1018" cy="238" r="16" fill="#65d5a3"/>
+    <path d="M1010 238l6 6 11-13" fill="none" stroke="#102342" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="1045" y="244" class="agent" font-size="17">MULTICA WORKSPACE</text>
+
+    <text x="1004" y="295" class="white" font-size="30">People + AI agents</text>
+    <text x="1004" y="325" class="white-small" font-size="16">Assign issues to agents in your workspace.</text>
+
+    <rect x="1004" y="359" width="328" height="166" rx="18" fill="#fff" opacity=".08"/>
+    <circle cx="1035" cy="398" r="18" fill="#5d8fff"/>
+    <path d="M1028 398h14M1035 391v14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+    <text x="1066" y="393" class="white-small" font-size="16" fill="#fff" font-weight="650">Task created and assigned</text>
+    <text x="1066" y="414" class="white-small">EMAP-12 · Agent starts work</text>
+
+    <rect x="1026" y="442" width="284" height="8" rx="4" fill="#fff" opacity=".12"/>
+    <rect x="1026" y="442" width="194" height="8" rx="4" fill="#65d5a3"/>
+    <circle cx="1220" cy="446" r="8" fill="#fff"/>
+    <text x="1026" y="480" class="status">Track progress, blockers, and results</text>
+    <text x="1004" y="553" class="white-small">Open source and self hostable.</text>
+  </g>
+
+  <g>
+    <path d="M436 392h58" fill="none" stroke="#8db0ef" stroke-width="3" stroke-linecap="round"/>
+    <path d="M484 382l11 10-11 10" fill="none" stroke="#8db0ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="441" y="373" class="flow">Capture</text>
+
+    <path d="M884 392h66" fill="none" stroke="#8db0ef" stroke-width="3" stroke-linecap="round"/>
+    <path d="M940 382l11 10-11 10" fill="none" stroke="#8db0ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="885" y="373" class="flow">Assign</text>
+  </g>
+
+  <g>
+    <rect x="72" y="620" width="1296" height="82" rx="20" fill="#fff" opacity=".88" stroke="#dce6f3"/>
+    <text x="102" y="650" class="label">WORKFLOW</text>
+    <text x="102" y="678" class="card-copy">Source page → Capture → AI task → Multica agent → Progress and results</text>
+    <g transform="translate(985 641)">
+      <circle cx="12" cy="12" r="12" fill="#e8f1ff"/>
+      <path d="M7 12l3 3 7-8" fill="none" stroke="#2e6ee9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="34" y="18" class="flow">Keep source and task history</text>
+    </g>
+  </g>
+
+  <text x="72" y="739" class="foot">Official website: multica.ai     ·     Source: github.com/multica-ai/multica</text>
+</svg>

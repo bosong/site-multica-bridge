@@ -10,7 +10,7 @@ A userscript that turns website issues and selected page content into Multica ag
 
 This userscript connects the missing step between discovering an issue in BugDone, Umeng APM, GitHub Issues, or another web page and letting an AI agent start work. It captures the context, checks for duplicates, creates the task through the Multica API, and assigns it to the selected agent.
 
-![How Multica and Site Multica Bridge work together](./assets/multica-introduction.svg)
+![How Multica and Site Multica Bridge work together](./assets/multica-introduction-en.svg)
 
 - [Multica official website](https://multica.ai)
 - [Multica source repository](https://github.com/multica-ai/multica)
@@ -27,13 +27,13 @@ For private repositories, private issue trackers, or a self-hosted Multica serve
 
 ## Preview
 
-![Workspace and site profiles](./assets/site-profiles-preview.png)
+![Workspace and site profiles](./assets/site-profiles-preview-en.png)
 
 The workspace has five tabs: Capture, Create task, History, Settings, and Site profiles. The preview images use sample data.
 
-![Task creation](./assets/ui-preview.png)
+![Task creation](./assets/ui-preview-en.png)
 
-![Sidebar and settings](./assets/sidebar-preview.png)
+![Sidebar and settings](./assets/sidebar-preview-en.png)
 
 ## Install and connect
 

@@ -170,7 +170,7 @@ npm run test:watch  # 独立验证真实监听重建；请勿与其他构建/测
 
 3.0.1 修复验证：159 项测试及构建、监听重建检查通过；友盟抽屉已通过 Ego Lite 验证和人工验收。
 
-预览素材更新：运行 `node scripts/render_readme_previews.mjs /tmp/site-multica-readme-previews`，使用 Ego Lite 渲染 `profiles.html`、`task.html`、`sidebar.html`，替换 assets 中对应图片。只使用合成数据，不连接 API。
+预览素材更新：运行 `node scripts/render_readme_previews.mjs /tmp/site-multica-readme-previews` 生成中文示例页；追加 `--en` 生成英文示例页。使用 Ego Lite 渲染 `profiles.html`、`task.html`、`sidebar.html`，分别替换 assets 中对应语言的图片。只使用合成数据，不连接 API。
 
 ## 使用声明与免责声明
 
