@@ -4,7 +4,7 @@
 
 从 BugDone、友盟 APM、GitHub Issues 或任意 HTTPS 网页整理问题，指派给 Multica 智能体。在原网页就能查看执行进度、阅读反馈并继续回复。
 
-**[安装 v3.1.5](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [快速上手](#安装与升级) · [更新记录](./CHANGELOG.md)
+**[安装 v3.1.6](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [快速上手](#安装与升级) · [更新记录](./CHANGELOG.md)
 
 ## 安装与升级
 
@@ -164,7 +164,7 @@
 
 FastlaneTool 需提供与 `@fastlane-network`、`@fastlane-storage` 对应的原生桥，并按启用脚本的 `@connect` 授权网络目标。新版桥支持图片转传与大文件分块；旧桥对大于 1 MiB 的本地附件会提示更新。缺少桥时的网页 `fetch` 仍受目标 API 的 CORS 限制。FastlaneTool 原生代码位于独立项目，不包含在此脚本发布包中。
 
-脚本可在 HTTPS 网页运行（`@match https://*/*`），悬浮入口按显示范围决定；只有启用且匹配页面的配置才观察指定接口。`@connect *` 用于用户选择的自建 Multica 服务和配置附件域，实际捕获与图片读取仍受配置校验。请勿在仓库、截图或 Issue 中提交 Token、Cookie、私有问题或日志。
+脚本可在 HTTPS 网页运行（`@match https://*/*`），悬浮入口按显示范围决定；只有启用且匹配页面的配置才观察指定接口。脚本通过 `@connect` 明确声明官方头像请求和跳转所需的 `api.multica.ai` 与 `static.multica.ai`。自建服务和其他附件域仍使用 `@connect *`，Tampermonkey 可能要求逐域确认。请勿在仓库、截图或 Issue 中提交 Token、Cookie、私有问题或日志。
 
 ## 开发与构建
 

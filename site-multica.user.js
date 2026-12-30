@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site 接入 Multica
 // @namespace    local.site.multica
-// @version      3.1.5
+// @version      3.1.6
 // @description  多站点信息捕获与 Multica 智能体任务桥接
 // @updateURL    https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
 // @downloadURL  https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
@@ -17,6 +17,7 @@
 // @grant        GM_unregisterMenuCommand
 // @grant        GM_setValue
 // @connect      api.multica.ai
+// @connect      static.multica.ai
 // @connect      img.bugdone.cn
 // @connect      localhost
 // @connect      127.0.0.1
@@ -5212,7 +5213,7 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
   __name(createLocalizer, "createLocalizer");
 
   // .generated/version.js
-  var SCRIPT_VERSION = "3.1.5";
+  var SCRIPT_VERSION = "3.1.6";
 
   // src/ui/mount.js
   function createMount(ctx) {

@@ -4,7 +4,7 @@
 
 Capture an issue from BugDone, Umeng APM, GitHub Issues, or any HTTPS page. Assign it to a Multica agent, follow the run, and reply from the same browser tab.
 
-**[Install v3.1.5](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
+**[Install v3.1.6](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
 
 ## Install and connect
 
@@ -133,7 +133,7 @@ Choose a floating panel or sidebar. The launcher can be dragged and its position
 
 Without `GM_xmlhttpRequest`, the script uses `FastlaneNativeNetwork` when available. Without Tampermonkey storage, it uses `FastlaneNativeStorage`, then page local or session storage. Page storage is isolated by site; cross-site settings require shared Tampermonkey or native storage. Older native bridges may require updating before uploading local files larger than 1 MiB. Browser `fetch` remains subject to the API's CORS policy.
 
-The userscript can run on HTTPS pages (`@match https://*/*`), but capture observes only the declared APIs of enabled, matching profiles. `@connect *` allows user-configured servers and attachment domains; profile validation still restricts actual reads. Do not put tokens, cookies, private issues, or logs in the repository, screenshots, or public issues.
+The userscript can run on HTTPS pages (`@match https://*/*`), but capture observes only the declared APIs of enabled, matching profiles. The script explicitly lists `api.multica.ai` and `static.multica.ai` for official avatar requests and redirects. Tampermonkey may still ask about other hosts covered by `@connect *`, including self-hosted servers and attachment domains. Do not put tokens, cookies, private issues, or logs in the repository, screenshots, or public issues.
 
 ## Development
 

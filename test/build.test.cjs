@@ -24,3 +24,9 @@ test('独立注入bundle可监听并停止真实fetch包装，不引用外部模
  window.__multicaPageWorld.capture(BUGDONE_PROFILE,'synthetic-channel');await window.fetch('https://www.bugdone.cn/Service/BugDone/BugAPI.ashx',{method:'POST'});await received;
  assert.equal(messages[0].channel,'synthetic-channel');assert.equal(messages[0].meta.sourceUrl,window.location.href);assert.equal(messages[0].text,'{"Result":1}');window.__multicaCaptureStop();assert.equal(window.fetch,original);
 });
+test('安装脚本显式声明头像请求和重定向域名，不能只依赖 @connect *',()=>{
+ const script=fs.readFileSync(path.join(root,'site-multica.user.js'),'utf8');
+ const header=script.split('// ==/UserScript==')[0];
+ const hosts=new Set(Array.from(header.matchAll(/^\/\/ @connect\s+(\S+)$/gm),match=>match[1]));
+ for(const host of ['api.multica.ai','static.multica.ai']) assert.ok(hosts.has(host),'缺少 @connect '+host);
+});

@@ -17,6 +17,7 @@
 // @grant        GM_unregisterMenuCommand
 // @grant        GM_setValue
 // @connect      api.multica.ai
+// @connect      static.multica.ai
 // @connect      img.bugdone.cn
 // @connect      localhost
 // @connect      127.0.0.1
