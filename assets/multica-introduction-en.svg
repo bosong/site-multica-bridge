@@ -42,8 +42,8 @@
   <circle cx="130" cy="706" r="128" fill="#e0edff" opacity=".75"/>
 
   <text x="72" y="78" class="eyebrow">SITE → MULTICA BRIDGE</text>
-  <text x="72" y="130" class="title">Turn website issues into AI work</text>
-  <text x="72" y="169" class="subtitle">Capture context, check duplicates, and assign tasks in Multica.</text>
+  <text x="72" y="130" class="title">Assign website issues to AI agents</text>
+  <text x="72" y="169" class="subtitle">Capture an issue, check for duplicates, and follow progress in AI tasks. Reply without leaving the page.</text>
 
   <g filter="url(#shadow)">
     <rect x="72" y="224" width="356" height="338" rx="24" fill="#fff"/>
@@ -83,7 +83,7 @@
 
     <circle cx="568" cy="389" r="22" fill="#fff" opacity=".14"/>
     <path d="M558 389l7 7 14-16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="604" y="386" class="white-small" font-size="16" fill="#fff" font-weight="650">Site specific capture</text>
+    <text x="604" y="386" class="white-small" font-size="16" fill="#fff" font-weight="650">Site-specific capture</text>
     <text x="604" y="407" class="white-small">API, text, and manual entry</text>
 
     <circle cx="568" cy="456" r="22" fill="#fff" opacity=".14"/>
@@ -110,13 +110,13 @@
     <circle cx="1035" cy="398" r="18" fill="#5d8fff"/>
     <path d="M1028 398h14M1035 391v14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
     <text x="1066" y="393" class="white-small" font-size="16" fill="#fff" font-weight="650">Task created and assigned</text>
-    <text x="1066" y="414" class="white-small">EMAP-12 · Agent starts work</text>
+    <text x="1066" y="414" class="white-small">APP-156 · Agent starts work</text>
 
     <rect x="1026" y="442" width="284" height="8" rx="4" fill="#fff" opacity=".12"/>
     <rect x="1026" y="442" width="194" height="8" rx="4" fill="#65d5a3"/>
     <circle cx="1220" cy="446" r="8" fill="#fff"/>
     <text x="1026" y="480" class="status">Track progress, blockers, and results</text>
-    <text x="1004" y="553" class="white-small">Open source and self hostable.</text>
+    <text x="1004" y="553" class="white-small">Source available. Self-hosting supported.</text>
   </g>
 
   <g>
@@ -132,7 +132,7 @@
   <g>
     <rect x="72" y="620" width="1296" height="82" rx="20" fill="#fff" opacity=".88" stroke="#dce6f3"/>
     <text x="102" y="650" class="label">WORKFLOW</text>
-    <text x="102" y="678" class="card-copy">Source page → Capture → AI task → Multica agent → Progress and results</text>
+    <text x="102" y="678" class="card-copy">Source page → Capture → Create task → Agent run → Review and reply</text>
     <g transform="translate(985 641)">
       <circle cx="12" cy="12" r="12" fill="#e8f1ff"/>
       <path d="M7 12l3 3 7-8" fill="none" stroke="#2e6ee9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>

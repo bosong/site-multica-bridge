@@ -32,7 +32,8 @@ export function agentChoices(c, list) {
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.id !== 'string' || !item.id || item.is_archived === true || seen.has(item.id)) continue;
       seen.add(item.id);
-      agents.push({ id: item.id, name: typeof item.name === 'string' && item.name ? item.name : item.id });
+      agents.push({ id: item.id, name: typeof item.name === 'string' && item.name ? item.name : item.id,
+        ...(typeof item.avatar_url==='string' && item.avatar_url ? {avatar_url:item.avatar_url} : {}) });
     }
     for (const id of [c.agent, c.defaultAgent]) {
       if (typeof id === 'string' && id && !seen.has(id)) {
@@ -72,3 +73,28 @@ export async function verifyConnection(api) {
     const response = await api('GET', '/api/me');
     if (response.status !== 200) throw Error(`连接验证失败（HTTP ${response.status}），请检查地址和令牌`);
   }
+
+// 旧目录没有时间戳，首次打开面板就核对头像。这里只合并同 ID 的头像，
+// 不让后台请求改动任务指派、默认选项或尚未保存的草稿。
+export async function refreshAgentAvatars(catalog, api, now=Date.now()) {
+  const age=now-catalog?.avatarsCheckedAt;
+  if (!catalog?.agents?.length || (age>=0 && age<60000)) return catalog;
+  const {status,data}=await api('GET','/api/agents');
+  if (status!==200) return catalog;
+  const images=new Map();
+  for (const row of listItems(data,'agents')) {
+    if (row?.id && (row.avatar_url===null || typeof row.avatar_url==='string')) {
+      images.set(row.id,row.avatar_url);
+    }
+  }
+  if (!images.size) return catalog;
+  const agents=catalog.agents.map(agent=>{
+    if (!images.has(agent?.id)) return agent;
+    const next={...agent};
+    const image=images.get(agent.id);
+    if (image) next.avatar_url=image;
+    else delete next.avatar_url;
+    return next;
+  });
+  return {...catalog,agents,avatarsCheckedAt:now};
+}

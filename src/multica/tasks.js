@@ -52,10 +52,10 @@ export function issueStatusLabel(status) {
     return labels[value] || value || '未知';
   }
 
-export async function loadSubmittedStatuses(items, c, api, report) {
+export async function loadSubmittedStatuses(items, c, api, report, current = () => true) {
     let next = 0;
     const worker = async () => {
-      while (next < items.length) {
+      while (next < items.length && current()) {
         const item = items[next++];
         if (item.workspace !== c.workspace || (item.api && item.api !== c.api)) {
           report(item, { kind: 'unavailable' });
@@ -63,8 +63,8 @@ export async function loadSubmittedStatuses(items, c, api, report) {
         }
         try {
           const issue = await lookupSubmittedIssue(api, item);
-          report(item, issue ? { kind: 'ready', status: issue.status, issue } : { kind: 'missing' });
-        } catch (error) { report(item, { kind: 'error', error }); }
+          if (current()) await report(item, issue ? { kind: 'ready', status: issue.status, issue } : { kind: 'missing' });
+        } catch (error) { if (current()) report(item, { kind: 'error', error }); }
       }
     };
     await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker));

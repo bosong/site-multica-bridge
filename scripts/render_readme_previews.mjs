@@ -1,8 +1,10 @@
 /** Generate inert README preview pages from the current userscript's real markup.
  * node scripts/render_readme_previews.mjs /tmp/site-multica-readme-previews
- * Capture CSS viewports: task 1440×1100, profiles 1440×1400, sidebar 1520×1050 in Ego Lite.
+ * Capture CSS viewports: task 1440×1100, profiles 1440×1320, sidebar 1520×1052 in Ego Lite.
+ * Board and detail: 520×920. Markdown and agent picker: 520×1000.
  * All page content is synthetic. No userscript runtime or network API is started.
  */
+import {build} from 'esbuild';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -12,7 +14,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(process.argv[2] || '/tmp/site-multica-readme-previews');
 const english = process.argv.includes('--en');
 const {version}=JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
-const markup=('<style>'+await readFile(path.join(root,'src/ui/styles.css'),'utf8')+'</style>'+await readFile(path.join(root,'src/ui/panel.html'),'utf8')).replaceAll('${SCRIPT_VERSION}',version);
+const bundle=await build({entryPoints:[path.join(root,'scripts/preview-board.mjs')],bundle:true,
+  platform:'browser',format:'iife',globalName:'demoUI',write:false,charset:'utf8'});
+const styles=await Promise.all(['styles','board','agent-picker'].map(name=>readFile(path.join(root,'src/ui/'+name+'.css'),'utf8')));
+const markup=('<style>'+styles.join('')+'</style>'+await readFile(path.join(root,'src/ui/panel.html'),'utf8')).replaceAll('${SCRIPT_VERSION}',version);
 const localizerSource=(await readFile(path.join(root,'src/ui/i18n.js'),'utf8')).replace(/^export /gm,'');
 if(markup.includes('${')) throw Error('UI template added an interpolation; update the preview generator');
 
@@ -32,15 +37,16 @@ const demo = {
 };
 
 function fixture(mode) {
-  const sidebar = mode === 'sidebar';
-  const target = sidebar ? 'settings' : mode === 'profiles' ? 'profiles' : 'multica';
+  const board = mode.startsWith('board-') || mode==='agent-picker';
+  const sidebar = mode === 'sidebar' || board;
+  const target = board ? 'processing' : sidebar ? 'settings' : mode === 'profiles' ? 'profiles' : 'multica';
   const englishStory = mode === 'profiles' ? `
-    <div class="kicker">SITE → MULTICA BRIDGE / ${version}</div><h1>Connect issues from<br>more websites</h1><p class="lead">Capture context, create AI tasks, track history, and configure site profiles in one workspace.</p><div class="pills"><span>API capture</span><span>Text capture</span><span>Manual entry</span></div><div class="example-card"><small>SOURCE CONFIGURATION · BUILT IN & CUSTOM</small><div class="feature"><b>1</b><div><strong>Enable sites as needed</strong><p>Built in profiles for BugDone, Umeng APM, and GitHub Issues.</p></div></div><div class="feature"><b>2</b><div><strong>Map fields and source identity</strong><p>Define issue pages, APIs, attachments, and duplicate checks.</p></div></div><div class="feature"><b>3</b><div><strong>Add more sites from templates</strong><p>Review each profile before enabling capture.</p></div></div></div>` : sidebar ? `
+    <div class="kicker">SITE → MULTICA BRIDGE / ${version}</div><h1>Connect issues from<br>more websites</h1><p class="lead">Capture context, create AI tasks, follow agent runs, and reply in one workspace.</p><div class="pills"><span>API capture</span><span>Text capture</span><span>Manual entry</span></div><div class="example-card"><small>SOURCE CONFIGURATION · BUILT IN & CUSTOM</small><div class="feature"><b>1</b><div><strong>Enable sites as needed</strong><p>Built-in profiles for BugDone, Umeng APM, and GitHub Issues.</p></div></div><div class="feature"><b>2</b><div><strong>Map fields and source identity</strong><p>Define issue pages, APIs, attachments, and duplicate checks.</p></div></div><div class="feature"><b>3</b><div><strong>Add more sites from templates</strong><p>Review each profile before enabling capture.</p></div></div></div>` : sidebar ? `
     <div class="kicker">SITE → MULTICA BRIDGE / ${version}</div><h1>Keep the source page in view</h1><p class="lead">The sidebar opens beside the website. Switch between sidebar and floating panel in Settings.</p><div class="pills"><span>Sidebar</span><span>Floating panel</span><span>Ctrl + Shift + M</span></div><div class="example-card"><small>SYNTHETIC WEBSITE · SAMPLE PAGE</small><h2>Issue list</h2><p>This area represents the original page, which remains readable and usable.</p><div class="small-status">Example workspace · demo only</div></div><div class="example-grid"><div class="example-card"><span class="tag">DEMO-01</span><h2>Filters reset on pagination</h2><p>Status: To do<br>Source: sample page</p></div><div class="example-card"><span class="tag">DEMO-02</span><h2>Empty state needs copy</h2><p>Status: In progress<br>Source: sample page</p></div></div><div class="flow-line"></div><div class="feature"><b>↔</b><div><strong>Adjust your workspace</strong><p>Layout and shortcuts are available in Settings.</p></div></div>` : `
     <div class="kicker">SITE → MULTICA BRIDGE / ${version}</div><h1>From website issues<br>to actionable AI tasks</h1><p class="lead">Capture, review, edit, and assign work to an AI agent. The title and description shown here are what you submit.</p><div class="pills"><span>BugDone</span><span>Umeng APM</span><span>GitHub Issues</span><span>Manual capture</span></div><div class="example-card"><small>AI TASK CREATION · SAMPLE FLOW</small><div class="feature"><b>1</b><div><strong>Review and edit the draft</strong><p>Start from captured context or write a task manually.</p></div></div><div class="feature"><b>2</b><div><strong>Choose an agent and options</strong><p>Set status, priority, project, label, and dates.</p></div></div><div class="feature"><b>3</b><div><strong>Preview attachments and create</strong><p>Check for duplicates before uploading selected files.</p></div></div></div>`;
   const story = english ? englishStory : mode === 'profiles' ? `
     <div class="kicker">SITE → MULTICA BRIDGE / ${version}</div><h1>为不同网站<br>配置捕获规则</h1>
-    <p class="lead">信息捕获、AI 任务创建、处理列表、设置、站点配置，五栏协同完成问题处理。</p>
+    <p class="lead">为每个站点选择要捕获的内容，核对后指派任务，在 AI 任务看板跟进进度。</p>
     <div class="pills"><span>接口捕获</span><span>文本捕获</span><span>空白填写</span></div>
     <div class="example-card"><small>SOURCE CONFIGURATION · 内置与自定义</small><div class="feature"><b>1</b><div><strong>按站点启用或停用</strong><p>BugDone、友盟 APM、GitHub Issues 均提供内置规则。</p></div></div><div class="feature"><b>2</b><div><strong>配置字段映射与来源身份</strong><p>声明列表、详情接口与任务草稿模板，关联附件和查重键。</p></div></div><div class="feature"><b>3</b><div><strong>从模板添加更多网站</strong><p>选择「新建配置」后使用模板，核对后手动启用。</p></div></div></div>` : sidebar ? `
     <div class="kicker">SITE → MULTICA BRIDGE / ${version}</div><h1>抽屉展开，网页依然可用</h1>
@@ -91,11 +97,18 @@ $('task-source').textContent='https://issues.example.test/demo/01';$('task-prior
 $('selected-attachments').innerHTML='<span class="attachment-item"><button class="attachment-open">▤ demo-steps.txt</button><button aria-label="移除演示附件">×</button></span>';
 $('task-attachment-mode').textContent='演示附件 · 可点击预览、可移除';$('task-attachment-mode').hidden=false;
 ${english ? "$('task-attachment-mode').textContent='Sample attachment · Preview or remove';" : ''}
-if(${JSON.stringify(sidebar)})requestAnimationFrame(()=>{const group=[...shadow.querySelectorAll('.settings-group')].find(el=>el.querySelector('h4')?.textContent==='UI 设置');const content=shadow.querySelector('.content');content.scrollTop=group.getBoundingClientRect().top-content.getBoundingClientRect().top+content.scrollTop-260;});
+$('language').value=${JSON.stringify(english?'en':'zh')};
+$('show-drawer-handle').checked=true;
+if (${JSON.stringify(sidebar)}) $('launch').hidden=true;
+${bundle.outputFiles[0].text.replaceAll('</script','<\\/script')}
+demoUI.preview(shadow,${JSON.stringify(mode)},${JSON.stringify(english)});
+if(${JSON.stringify(mode==='sidebar')})requestAnimationFrame(()=>{const content=shadow.querySelector('.content');content.scrollTop=content.scrollHeight;});
 requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.dataset.previewReady='true';}));
 `;
-  return `<!doctype html><html lang="${english?'en':'zh-CN'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;"><title>Site Multica Bridge ${version} · ${english?'synthetic UI preview':'合成 UI 预览'}</title><style>${css}</style></head><body><main class="preview-page ${sidebar ? 'sidebar' : ''}">${story}<p class="privacy-note">${english?`Synthetic UI · Generated from version ${version}<br>All tasks, settings, files, and URLs are sample data.`:`模拟 UI · 根据当前 ${version} 界面生成<br>任务、配置、附件与网址均为合成数据。`}</p></main><div id="preview-host"></div><script>${init}</script></body></html>`;
+  const page=`<!doctype html><html lang="${english?'en':'zh-CN'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;"><title>Site Multica Bridge ${version} · ${english?'synthetic UI preview':'合成 UI 预览'}</title><style>${css}</style></head><body><main class="preview-page ${sidebar ? 'sidebar' : ''}">${story}<p class="privacy-note">${english?`Synthetic UI · Generated from version ${version}<br>All tasks, settings, files, and URLs are sample data.`:`模拟 UI · 根据当前 ${version} 界面生成<br>任务、配置、附件与网址均为合成数据。`}</p></main><div id="preview-host"></div><script>${init}</script></body></html>`;
+  return board?page.replace(/<main[^>]*>[\s\S]*?<\/main>/,''):page;
 }
 await mkdir(out,{recursive:true});
-for(const mode of ['task','sidebar','profiles'])await writeFile(path.join(out,mode+'.html'),fixture(mode));
-console.log(JSON.stringify({version,output:out,pages:['task.html','sidebar.html','profiles.html']}));
+const modes=['task','sidebar','profiles','board-list','board-detail','board-markdown','agent-picker'];
+for(const mode of modes) await writeFile(path.join(out,mode+'.html'),fixture(mode));
+console.log(JSON.stringify({version,output:out,pages:modes.map(mode=>mode+'.html')}));

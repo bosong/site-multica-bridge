@@ -8,7 +8,7 @@ Issues处理工作台|Issues workspace
 工作台栏目|Workspace tabs
 信息捕获|Capture
 AI任务创建|Create task
-处理列表|History
+AI 任务看板|AI tasks
 设置|Settings
 站点配置|Site profiles
 自动捕获已暂停，已有内容与草稿仍保留，可继续手动填写或在捕获设置中恢复。|Automatic capture is paused. Existing content and drafts are kept. You can enter details manually or resume capture in Settings.

@@ -2,13 +2,56 @@
 
 **English** | [中文](./README.zh-CN.md)
 
-A userscript that turns website issues and selected page content into Multica agent tasks. It supports BugDone, Umeng APM, GitHub Issues, and manual capture on HTTPS pages. It runs in Tampermonkey and FastlaneTool Mac WebView with its native bridge.
+Capture an issue from BugDone, Umeng APM, GitHub Issues, or any HTTPS page. Assign it to a Multica agent, follow the run, and reply from the same browser tab.
+
+**[Install v3.1.4](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
+
+## Preview
+
+The board groups submissions across sites. Open a card to see what the agent tried, read its latest question, and send a follow-up. All previews use sample data.
+
+| AI tasks across sites | Run details and replies |
+| --- | --- |
+| ![Four submissions with status filters and an unread question](./assets/board-list-en.png) | ![Public steps and a reply drafted on the original issue](./assets/board-detail-en.png) |
+
+<details>
+<summary>See Markdown replies and the agent menu</summary>
+
+| Markdown tables and checklists | Choose a reply recipient |
+| --- | --- |
+| ![Session recovery test results rendered as a table and checklist](./assets/board-markdown-en.png) | ![Agent menu showing an image, emoji, and a fallback initial](./assets/agent-picker-en.png) |
+
+</details>
+
+<details>
+<summary>See task creation, site profiles, and sidebar settings</summary>
+
+![Review a draft, select an agent, and check attachments](./assets/ui-preview-en.png)
+
+![Built-in capture rules and the site profile editor](./assets/site-profiles-preview-en.png)
+
+![Sidebar settings beside a sample issue list](./assets/sidebar-preview-en.png)
+
+</details>
+
+## Install and connect
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) and the [userscript](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js). The FastlaneTool Mac WebView also works with the native bridge.
+2. Enable it in Tampermonkey and reload a matching page. Click the **Multica-AI** launcher.
+3. In **Settings → Connection**, choose the official API or add a custom server, enter your API token, then click **Connect / refresh**. Your settings are saved automatically. The script reconnects on later visits to matching pages.
+4. Select a workspace. You can save a default agent or pick one when you create the task. Project, label, and dates are optional.
+5. In **Capture**, review the source, title, details, and attachments. Click **Next: Create task** to check the draft and choose **Create task**.
+6. Open **AI tasks** and select the new card. If you changed sites, select **All sites** to find it.
+
+If the launcher is hidden, press **Ctrl + Shift + M** on the page. The interface defaults to English. Change it at **Settings → Appearance → 语言/Language**. The choice applies immediately and is saved for future visits.
+
+If you installed an older script under a different filename, install this version again to update the script URL. Avoid enabling both versions at once. A new installation may have separate userscript storage, in which case you must reenter the connection details or import exported site profiles. The current script retains legacy storage and BugDone duplicate markers where the host allows access.
 
 ## What is Multica?
 
-[Multica](https://multica.ai) is a workspace for humans and AI agents to work as one team. You can assign an issue to an AI agent as you would assign it to a colleague; the agent picks up the task, executes it, reports progress and blockers, and hands the result back for review. Multica is source-available, self-hostable, and works with agents built on Claude Code, Codex, Cursor, GitHub Copilot, and other coding tools.
+[Multica](https://multica.ai) is a shared workspace for people and AI agents. An agent can take an issue, run tools, report a blocker, and return the result for review. You can use the hosted service or run your own deployment.
 
-This userscript connects the missing step between discovering an issue in BugDone, Umeng APM, GitHub Issues, or another web page and letting an AI agent start work. It captures the context, checks for duplicates, creates the task through the Multica API, and assigns it to the selected agent.
+The bridge keeps the source link with the task and checks for duplicates before uploading attachments. It supports agents built on Claude Code, Codex, Cursor, GitHub Copilot, and other tools available in your workspace.
 
 ![How Multica and Site Multica Bridge work together](./assets/multica-introduction-en.svg)
 
@@ -18,34 +61,12 @@ This userscript connects the missing step between discovering an issue in BugDon
 ## Prerequisites
 
 - A reachable Multica deployment. The official API is `https://api.multica.ai`; a self-hosted server can be configured instead.
-- A Multica API token permitted to create workspace issues, plus the workspace you intend to use. Projects, agents, labels, and dates are optional depending on your setup.
+- A workspace with an available agent and a token that can create issues. To use the board, the token also needs access to task runs and comments.
 - A browser with Tampermonkey, or the FastlaneTool Mac WebView with `FastlaneNativeNetwork` and `FastlaneNativeStorage` support.
 - Authorization to access, process, and submit the source page data. Private systems must already be signed in, and their terms of use still apply.
 - A review of the task content for tokens, cookies, secrets, and other sensitive data before it is sent to an AI agent.
 
 For private repositories, private issue trackers, or a self-hosted Multica server, verify the current browser session, network permissions, CORS configuration, or native bridge access required by your deployment.
-
-## Preview
-
-![Workspace and site profiles](./assets/site-profiles-preview-en.png)
-
-The workspace has five tabs: Capture, Create task, History, Settings, and Site profiles. The preview images use sample data.
-
-![Task creation](./assets/ui-preview-en.png)
-
-![Sidebar and settings](./assets/sidebar-preview-en.png)
-
-## Install and connect
-
-1. [Install the latest userscript](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js). See the [changelog](./CHANGELOG.md) for updates.
-2. Enable it in Tampermonkey and reload a matching page. Click the **Multica-AI** launcher.
-3. In **Settings → Connection**, choose the official API or add a custom server, enter your API token, then click **Connect / refresh**. Your settings are saved automatically. The script reconnects on later visits to matching pages.
-4. Select a default workspace, project, agent, and optional label. Project, label, and dates may be left blank.
-5. In **Capture**, review the source, title, details, and attachments. Click **Next: Create task** to check and submit the final values.
-
-The interface defaults to English. Change it at **Settings → Appearance → 语言/Language**. The choice applies immediately and is saved for future visits.
-
-If you installed an older script under a different filename, install this version again to update the script URL. Avoid enabling both versions at once. A new installation may have separate userscript storage, in which case you must reenter the connection details or import exported site profiles. The current script retains legacy storage and BugDone duplicate markers where the host allows access.
 
 ## Launcher visibility
 
@@ -70,13 +91,35 @@ In **Site profiles**, you can edit built-in rules or import and export JSON prof
 
 Profile references: [field guide](./doc/site-profile-guide.md), [BugDone](./doc/site-profiles/bugdone.json), [Umeng APM](./doc/site-profiles/umeng-apm-crash.json), [GitHub Issues](./doc/site-profiles/github-issues.json), [text template](./doc/site-profiles/example-text-page.json), [blank template](./doc/site-profiles/example-blank-page.json), [custom site template](./doc/site-profiles/example-issues.json), and [sample response](./doc/site-profiles/example-response.json).
 
-## Creating tasks and viewing history
+## Creating tasks and following progress
 
 The script checks local links and searches for an exact duplicate before preparing attachments and creating a task. If search results are uncertain, it stops instead of risking a duplicate. BugDone keeps its existing `[BugDone:<ID>]` marker. Other configured sites use stable source keys. Manual tasks have no business ID, so duplicate detection across devices is limited.
 
 Captured and local attachments can be previewed and removed. Images and TXT files open in the preview; upload failures stop task creation. Umeng summary TXT includes up to two stacks with 40 lines each. If BugDone compression fails, the script asks you to select the original image instead of uploading it silently.
 
-**History** keeps up to 100 local submissions. Filter by site, refresh Multica status, or open the source detail page. Removing a history record does not delete the Multica task. To query tasks from another API or workspace, switch to that connection. **Keep creating** clears the form after a successful submission.
+**Keep creating** clears the form after a successful submission.
+
+### Track tasks across sites
+
+**AI tasks** shows up to 100 locally recorded plugin submissions, including issues linked by duplicate detection. The board starts on the current site. Switch to **All sites** to see other submissions. Other workspace issues stay outside the board. Use the original server and workspace to refresh a task. Removing a card only removes the local record.
+
+Filter by status and open a card to see the original issue, attachments, agent runs, public steps, and recent replies. The board prioritizes questions, failures, and blocked work. Opening a task marks new agent comments as read. Older discussions are available in Multica. Returning to the list preserves filters and scroll position.
+
+The board refreshes in batches while visible. An active task checks for new steps roughly every three seconds in detail view. Idle details refresh about every 30 seconds. Polling pauses when you leave the board, hide the page, or close the panel.
+
+### Read and reply to comments
+
+Task details render Markdown in agent and member replies, including headings, emphasis, lists, checklists, quotes, tables, links, inline code, and code blocks. Wide tables and long code scroll horizontally. Raw HTML stays visible as text. External images appear as links. [Preview Markdown replies](./assets/board-markdown-en.png)
+
+Reply on the same issue, attach a file, paste a screenshot, or quote a page link, selected text, or a captured issue. Drafts stay separate for each task during the current page session. The reply menu defaults to the current agent. A direct reply to an agent comment defaults to its author. Choose another workspace agent to address that draft to them. The selection resets after a successful send. It leaves the issue assignee and default agent unchanged.
+
+**Add to run** verifies the active agent and requires a compatible run and a text message without attachments or a parent comment. Multica determines whether a regular reply triggers more work. If delivery is uncertain, refresh and check the thread before sending again.
+
+### Agent avatars and reply identity
+
+Agent menus show the Multica avatar for each option and the selected agent when creating tasks, setting a default agent, or replying. Cards, runs, and agent comments use the same image or emoji. If an avatar is missing or fails to load, the first letter of the name appears. Opening the panel or switching to task creation, Settings, or the board checks for avatar changes if the cache is at least a minute old. Use the refresh button in the panel header for an immediate update. [Preview the agent menu](./assets/agent-picker-en.png)
+
+With a personal access token, you post as the member who owns the token. The reply menu selects the recipient. The confirmation shows Member or Agent when Multica returns the author type.
 
 ## Capture and appearance settings
 
@@ -106,6 +149,8 @@ npm run test:watch  # Test the watcher separately
 ```
 
 `package.json` is the version source. The release bundle has no runtime imports, CDN dependency, or `eval`. The build also creates the page-world bundle and test artifacts under `.generated/`. See the [architecture notes](./doc/architecture-v3.md) and [implementation plan](./doc/plans/2026-10-28-v3-modular-source.md).
+
+To regenerate the seven preview pages with sample data, run `node scripts/render_readme_previews.mjs /tmp/bridge-en --en`. For Chinese, use a separate output directory and omit `--en`. The script uses the panel styles and board components without connecting to Multica. Capture each page at the viewport size listed in the script.
 
 ## License and use
 

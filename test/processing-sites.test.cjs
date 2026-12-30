@@ -30,11 +30,19 @@ test('停用站点仍能按来源查看历史记录，文本配置按保存的�
 });
 
 test('状态刷新只查询当前站点，查询中切换站点后自动刷新新列表',async()=>{
- const start=source.indexOf('  async function refreshProcessingStatuses('),end=source.indexOf('  function mount()',start);
- const calls=[];let release;const first=new Promise(resolve=>{release=resolve;});
- const load=async items=>{calls.push(items);if(calls.length===1)await first;};
- const env=new Function('loadSubmittedStatuses','connectionCacheTag',`let processingRefreshPromise=null,processingRefreshAt=0,processingRefreshContext='',processingSiteSelection='profile:bugdone',renders=0;const processingStates=new WeakMap();let processingRows=new Map();const fields={api:{value:'https://api.multica.ai'},workspace:{value:'workspace'},token:{value:'token'},'refresh-processing':{disabled:false}};const $=id=>fields[id],settings=()=>({api:fields.api.value,workspace:'workspace',token:'token'}),request=()=>()=>{},setProcessingStatus=()=>{},renderProcessing=()=>{renders++;};${source.slice(start,end)}return {refresh:refreshProcessingStatuses,set:(item,site)=>{processingRows=new Map([[item,{dataset:{},isConnected:true}]]);processingSiteSelection=site;},get renders(){return renders}};`)(load,core.connectionCacheTag);
- env.set(bug,'profile:bugdone');const pending=env.refresh();env.set(github,'profile:github-issues');const next=env.refresh();release();await Promise.all([pending,next]);assert.deepEqual(calls,[[bug],[github]]);assert.equal(env.renders,2);
+ const {refreshItems}=await import('../src/history/board.js');
+ const c={api:'https://api.test',workspace:'w'},calls=[],results=[];
+ let release,site='bugdone';
+ const first=new Promise(resolve=>{release=resolve;});
+ const api=async(method,path)=>{
+   calls.push(path);
+   if(path==='/api/issues/bugdone')await first;
+   return {status:200,data:path==='/api/issues/github'?{id:'github'}:path==='/api/issues/bugdone'?{id:'bugdone'}:[]};
+ };
+ const refresh=name=>refreshItems([{...c,issueId:name}],c,api,()=>site===name,item=>results.push(item.issueId));
+ const pending=refresh(site);site='github';const next=refresh(site);release();await Promise.all([pending,next]);
+ assert.deepEqual(calls.filter(x=>x.split('/').length===4),['/api/issues/bugdone','/api/issues/github']);
+ assert.deepEqual(results,['github']);
 });
 test('删除缺少来源标识的旧记录不误删其他站点，同源不同API记录也保留',()=>{
  const start=source.indexOf('  function forgetSubmitted('),end=source.indexOf('  const hiddenSiteElements=',start);

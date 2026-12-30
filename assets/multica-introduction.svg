@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
   <title id="title">Multica 与 Site Multica Bridge 协作流程</title>
-  <desc id="desc">网页问题由 Site Multica Bridge 捕获并整理为任务，再通过 Multica 指派给 AI 智能体执行；智能体回传进度、状态与处理结果。</desc>
+  <desc id="desc">网页问题由 Site Multica Bridge 捕获并整理为任务，再通过 Multica 指派给 AI 智能体执行。智能体回传进度、状态与处理结果。</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f7faff"/>
@@ -43,7 +43,7 @@
 
   <text x="72" y="78" class="eyebrow">SITE → MULTICA BRIDGE</text>
   <text x="72" y="130" class="title">把网页问题交给 AI 智能体处理</text>
-  <text x="72" y="169" class="subtitle">捕获上下文、整理任务、精确查重，再指派给 Multica 中的智能体。</text>
+  <text x="72" y="169" class="subtitle">从网页捕获问题，查重后指派给智能体，在 AI 任务看板查看进度并回复。</text>
 
   <g filter="url(#shadow)">
     <rect x="72" y="224" width="356" height="338" rx="24" fill="#fff"/>
@@ -110,13 +110,13 @@
     <circle cx="1035" cy="398" r="18" fill="#5d8fff"/>
     <path d="M1028 398h14M1035 391v14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
     <text x="1066" y="393" class="white-small" font-size="16" fill="#fff" font-weight="650">任务已创建并指派</text>
-    <text x="1066" y="414" class="white-small">EMAP-12 · 智能体开始处理</text>
+    <text x="1066" y="414" class="white-small">APP-156 · 智能体开始处理</text>
 
     <rect x="1026" y="442" width="284" height="8" rx="4" fill="#fff" opacity=".12"/>
     <rect x="1026" y="442" width="194" height="8" rx="4" fill="#65d5a3"/>
     <circle cx="1220" cy="446" r="8" fill="#fff"/>
-    <text x="1026" y="480" class="status">进度、阻塞、评论与完成状态实时回传</text>
-    <text x="1004" y="553" class="white-small">源码公开、可自托管；兼容多种 AI 编程工具。</text>
+    <text x="1026" y="480" class="status">在看板查看执行步骤、阻塞原因和评论</text>
+    <text x="1004" y="553" class="white-small">源码公开，可自托管，支持多种 AI 编程工具。</text>
   </g>
 
   <g>
@@ -131,8 +131,8 @@
 
   <g>
     <rect x="72" y="620" width="1296" height="82" rx="20" fill="#fff" opacity=".88" stroke="#dce6f3"/>
-    <text x="102" y="650" class="label">闭环</text>
-    <text x="102" y="678" class="card-copy">来源页 → 信息捕获 → AI 任务创建 → Multica 智能体执行 → 状态与结果回看</text>
+    <text x="102" y="650" class="label">工作流程</text>
+    <text x="102" y="678" class="card-copy">来源页 → 信息捕获 → 创建任务 → 智能体执行 → 查看反馈并继续对话</text>
     <g transform="translate(985 641)">
       <circle cx="12" cy="12" r="12" fill="#e8f1ff"/>
       <path d="M7 12l3 3 7-8" fill="none" stroke="#2e6ee9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>

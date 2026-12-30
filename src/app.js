@@ -1,3 +1,6 @@
+import {avatarSource,closeAgentMenu} from './ui/agent-picker.js';
+import {reconcileHistory} from './history/board.js';
+import {createBoard} from './ui/board.js';
 import {createDrawerHandle} from './ui/drawer-handle.js';
 import {createPageLayout, resolveDrawerPresentation} from './ui/page-layout.js';
 import { siteModeForUrl } from './capture/matching.js';
@@ -5,12 +8,12 @@ import { UI_DELAY_MS, DEFAULT_SHORTCUT } from './config/constants.js';
 import { BUGDONE_PROFILE, UMENG_PROFILE, BUILTIN_PROFILES, PROFILE_TEMPLATE, PAGE_TEXT_TEMPLATE, PAGE_BLANK_TEMPLATE } from './sites/builtins.js';
 import { entryShouldShow, selectSiteProfile, profileIdentityMatches, matchSiteCapture, pathMatches, matchProfilePage, locationOf, extractProfileItems, testProfileSample } from './capture/matching.js';
 import { bugTaskTitle, parseResponse, safeURL, mergeBug, startBugDoneProcessing } from './sites/bugdone.js';
-import { validateConfig, validateConnection, validateStoredConfig, agentCacheKey, agentChoices, listItems, connectionCacheTag, needsCatalogRefresh, connectionBadge, verifyConnection } from './multica/config.js';
-import { buildIssueBody, issueLabelState, cacheKey, issueStatusLabel, loadSubmittedStatuses, submitTaskOnce } from './multica/tasks.js';
+import { validateConfig, validateConnection, validateStoredConfig, agentCacheKey, agentChoices, refreshAgentAvatars, listItems, connectionCacheTag, needsCatalogRefresh, connectionBadge, verifyConnection } from './multica/config.js';
+import { buildIssueBody, issueLabelState, cacheKey, submitTaskOnce } from './multica/tasks.js';
 import { validateSiteProfile, resolveProfileLabel, runProfilePostActions, assertProfileIdentityUnchanged, profileObservationChanges } from './capture/profiles.js';
 import { normalizeCapturedRecord, recordKey, collectStandardRecords } from './capture/records.js';
 import { profileShareUrl, buildCapturedDraft, buildManualDraft, buildPageCaptureDraft, manualDraftContext, buildTypedManualDraft, selectedVisibleText, capturePreviewUpdate, needsCapturedDetail, snapshotTaskDraft, chooseCapturedRecord } from './capture/drafts.js';
-import { submittedSourceUrl, processingSiteView, draftSourceDetailUrl, isCurrentSourceDetail, panelHandoffState, openSourceDetailWindow, resolvePanelLaunchState, multicaIssueWebUrl, multicaIssueOpenUrl } from './history/sites.js';
+import { draftSourceDetailUrl, panelHandoffState, resolvePanelLaunchState } from './history/sites.js';
 import { buildUmengDraft, createUmengCaptureState, umengRoute, applyUmengCapture } from './sites/umeng.js';
 import { fitLaunchPosition } from './ui/geometry.js';
 import { installRouteHooks, installCaptureHooks } from './platform/hooks.js';
@@ -89,9 +92,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
   config.shortcut = DEFAULT_SHORTCUT;
   config.shortcutCustomized = false;
   let submittedBugs = [];
-  const processingStates = new WeakMap(), processingRows = new Map();
-  let processingRefreshPromise = null, processingRefreshAt = 0, processingRefreshContext = '';
-  let processingSiteSelection='', processingPageKey='';
+  let board;
   let launchPosition = readValue('launchPosition', null);
   const savedConfig = readValue('config', null);
   config = normalizeShortcutConfig({ ...config, ...(savedConfig || {}) });
@@ -115,8 +116,10 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     launch.querySelector('.status-dot').style.backgroundColor = badge.color;
     launch.title = `${badge.text} · 脚本 v${SCRIPT_VERSION}；点击查看详情`;
   }
-  const savedBugs = readValue('submittedBugs', []);
-  submittedBugs = Array.isArray(savedBugs) ? savedBugs.slice(0, 100) : [];
+  function syncHistory() {
+    submittedBugs=reconcileHistory(submittedBugs,readValue('submittedBugs',null));
+  }
+  syncHistory();
   function submittedFor(id) { return submittedBugs.find(x => x && x.bugId === id); }
   function rememberSubmittedDraft(draft, issue, c) {
     const identity = draft.sourceKey || `manual:${draft.draftId}`;
@@ -125,11 +128,11 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       captureSiteName:draft.profile?.metadata?.name || draft.captureProfile?.metadata?.name || '',
       ...(draft.legacyBug ? {bugId:draft.legacyBug.BugId,bugCode:draft.legacyBug.BugCode} : {}),
       title: draft.title, issueId: issue.id, sourceUrl:draft.sourceUrl || '', detailUrl:draftSourceDetailUrl(draft),
+      agentId: issue.assignee_type==='agent' ? issue.assignee_id : c.agent,
       identifier: issue.identifier || '', issueTitle: issue.title || '', submittedAt: new Date().toISOString(),
       api: c.api, status: issue.status || '', workspace: c.workspace, workspaceAlias: c.workspaceAlias || '',
       project: c.project || '', projectAlias: c.projectAlias || '' };
-    submittedBugs = [item, ...submittedBugs.filter(x => x.workspace !== c.workspace || x.sourceKey !== identity && (!draft.legacyBug || x.bugId !== draft.legacyBug.BugId))].slice(0, 100);
-    processingRefreshAt = 0;
+    submittedBugs = [item, ...submittedBugs.filter(x => x.workspace !== c.workspace || (x.api && x.api !== c.api) || x.sourceKey !== identity && (!draft.legacyBug || x.bugId !== draft.legacyBug.BugId))].slice(0, 100);
     try { writeValue('submittedBugs', submittedBugs); }
     catch (error) { debug('通用处理列表保存失败', { errorType: error.name }, 'warn'); }
     return item;
@@ -187,8 +190,10 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     }
     if(!$('view-processing').hidden) {renderProcessing();void refreshProcessingStatuses();}
     persistPanelSessionState({open:true});
+    void syncAgentAvatars();
   }
   function closePanel() {
+    closeAgentMenu();
     closeAttachmentPreview();
     if ($('reset-preferences-dialog')?.open) $('reset-preferences-dialog').close();
     const panel = $('panel');
@@ -198,6 +203,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       panel.dataset.open = 'false';
       panelCloseTimer = setTimeout(() => { if (panel.dataset.open !== 'true') panel.hidden = true; }, pageLayout.duration() + 20);
     } else panel.hidden = true;
+    board?.pause();
     persistPanelSessionState({open:false});
   }
   function applyPanelMode(mode) {
@@ -656,7 +662,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
   function renderAgentChoices(c, list) {
     const choices = agentChoices(c, list);
     for (const [id, label, selected] of [
-      ['agent', '先读取智能体', choices.selectedAgent],
+      ['agent', choices.agents.length ? '选择智能体' : '先读取智能体', choices.selectedAgent],
       ['default-agent', '未设置默认智能体', choices.selectedDefault]
     ]) {
       const select = $(id);
@@ -664,6 +670,8 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       const empty = document.createElement('option'); empty.value = ''; empty.textContent = label; select.append(empty);
       for (const agent of choices.agents) {
         const option = document.createElement('option'); option.value = agent.id; option.textContent = agent.name;
+        const avatar=avatarSource(agent.avatar_url,c.api);
+        if(avatar) option.dataset.avatar=avatar;
         if(!agent.name.startsWith('已保存的智能体 · ')) option.dataset.i18nIgnore='';
         select.append(option);
       }
@@ -698,7 +706,43 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     fillSelect('api', servers, config.api, '选择 API 服务', true);
     const add = document.createElement('option'); add.value = '__add__'; add.textContent = '＋ 添加自建服务器'; $('api').append(add);
   }
+  let avatarRequest;
+  async function syncAgentAvatars() {
+    if (avatarRequest || connectionPhase!=='connected' || $('launch').getAttribute('aria-expanded')!=='true') return;
+    const job={};
+    avatarRequest=job;
+    try {
+      const c=settings(),key=`catalog:${c.api}:${c.workspace}`;
+      const tag=connectionCacheTag(c.api,c.token);
+      if (readValue(`connection-tag:${c.api}`,'')!==tag) return;
+      const cached=readValue(key,null);
+      if (!cached?.agents?.length) return;
+      const latest=await refreshAgentAvatars(cached,request(c));
+      if (job!==avatarRequest || connectionPhase!=='connected' || $('workspace').value!==c.workspace ||
+          connectionCacheTag($('api').value,$('token').value.trim())!==tag) return;
+      const current=readValue(key,null);
+      if (!current || readValue(`connection-tag:${c.api}`,'')!==tag) return;
+      // 其他标签页可能已更新目录，优先采用更新的快照。
+      const save=latest!==cached && current.avatarsCheckedAt===cached.avatarsCheckedAt;
+      const catalog=save?latest:current;
+      if (save) writeValue(key,catalog);
+      const images=new Map(catalog.agents.filter(Boolean).map(a=>[a.id,avatarSource(a.avatar_url,c.api)]));
+      let changed=false;
+      for (const id of ['agent','default-agent']) {
+        for (const option of $(id).options) {
+          const image=images.get(option.value);
+          if (image===undefined || image===(option.dataset.avatar || '')) continue;
+          if (image) option.dataset.avatar=image;
+          else delete option.dataset.avatar;
+          changed=true;
+        }
+      }
+      if (changed && !$('view-processing').hidden) board?.render();
+    } catch (error) { debug('头像同步失败，保留本地目录',{errorType:error.name},'warn'); }
+    finally { if (avatarRequest===job) avatarRequest=null; }
+  }
   function applyCatalog(c, data) {
+    avatarRequest=null;
     const sameContext = c.api === config.api && c.workspace === config.workspace;
     const project = sameContext && data.projects.some(item => item.id === config.project) ? config.project : '';
     const agent = sameContext && data.agents.some(item => item.id === config.agent) ? config.agent : '';
@@ -735,9 +779,10 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       if (response.status !== 200) throw Error(`读取${key}失败（HTTP ${response.status}）`);
       return [key, listItems(response.data, key)];
     }));
-    const data = Object.fromEntries(results);
+    const data = {...Object.fromEntries(results),avatarsCheckedAt:Date.now()};
     applyCatalog(c, data);
     writeValue(`catalog:${c.api}:${c.workspace}`, data);
+    if (!$('view-processing').hidden) board?.render();
     return data;
   }
   async function connect() {
@@ -782,6 +827,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
         agent: $('agent').value, label: $('default-label').value };
       persistConfig(config);
       setConnectionPhase('connected', tag);
+      void syncAgentAvatars();
       message('连接已验证，已恢复本地选项；需要更新时点击刷新。', 'success');
     } catch (error) {
       setConnectionPhase('error', tag);
@@ -802,6 +848,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
       prepareBody:value=>prepareSelectedAttachments(c,value,attachments)});
     message('正在检查重复任务，确认不存在后上传附件并创建…');
     const result=navigator.locks ? await navigator.locks.request(lockName,create) : await create();
+    syncHistory();
     rememberSubmittedDraft(draft,result.issue,c);renderProcessing();if(siteMode==='bugdone') renderBugs();
     const text=`${result.existing?'已找到并复用已有任务，未重复创建':'任务已创建并指派'}：${result.issue.identifier || ''}\n任务 ID：${result.issue.id}`;
     if(!result.existing) showSuccess(text);
@@ -825,6 +872,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     }
   }
   function switchTab(name, focus = false) {
+    closeAgentMenu();
     root.querySelectorAll('[role="tab"]').forEach(tab => {
       const selected = tab.dataset.tab === name;
       tab.setAttribute('aria-selected', String(selected));
@@ -834,8 +882,10 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     root.querySelectorAll('[role="tabpanel"]').forEach(panel => { panel.hidden = panel.id !== `view-${name}`; });
     $('bug-action-bar').hidden = name !== 'bug';
     if (name === 'processing') { renderProcessing(); void refreshProcessingStatuses(); }
+    else board?.pause();
     if (name === 'profiles') $('profile-json').dispatchEvent(new Event('catalogrefresh'));
     persistPanelSessionState({tab:name});
+    if (['multica','settings','processing'].includes(name)) void syncAgentAvatars();
   }
   function showToast(text,{kind='success',title='创建成功',mark='✓',duration=5500}={}) {
     const box = $('success');box.dataset.kind=kind;box.querySelector('.success-mark').textContent=mark;
@@ -848,97 +898,26 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     }, duration);
   }
   function showSuccess(text) {showToast(text);}
-  function renderProcessing() {
-    const list = $('processing-list'); if (!list) return; list.replaceChildren(); processingRows.clear();
-    const englishHistory=readValue('language','en')!=='zh';
-    const view=processingSiteView(submittedBugs,profileRegistry(),location.href,processingSiteSelection,processingPageKey);
-    processingSiteSelection=view.selected;processingPageKey=view.pageKey;
-    const select=$('processing-site');select.replaceChildren();
-    for(const option of view.options) {
-      const node=document.createElement('option');node.value=option.key;
-      const label=option.key==='profile:umeng-apm-crash' && option.label==='友盟 APM' && englishHistory ? 'Umeng APM' : option.label;
-      node.textContent=`${label}（${option.count}）`;select.append(node);
-    }
-    select.value=view.selected;select.title=select.selectedOptions[0]?.textContent || '切换处理列表站点';
-    $('processing-count').textContent = `当前 ${view.items.length} 条 · 总计 ${submittedBugs.length}/100`;
-    $('refresh-processing').disabled=!view.items.length || !!processingRefreshPromise;
-    if (!view.items.length) { const empty = document.createElement('p'); empty.className = 'empty'; empty.textContent = '此站点暂无处理记录，可切换其他站点或全部站点查看。'; list.append(empty); return; }
-    for (const item of view.items) {
-      const row = document.createElement('article'); row.className = 'processing-item';
-      const submittedAt=new Date(item.submittedAt);
-      row.innerHTML = `<button class="text-button processing-delete" type="button"></button><div class="processing-main"><div class="processing-identifier"></div><div class="processing-title"></div><div class="processing-meta"></div></div><div class="processing-bottom"><div class="processing-status"></div><div class="processing-item-actions"></div></div>`;
-      row.querySelector('.processing-identifier').textContent=item.identifier || item.issueId || '任务 ID 未返回';
-      const title=row.querySelector('.processing-title');title.textContent=item.title || item.sourceKey || item.bugId || '未命名任务';title.title=title.textContent;
-      const sourceId=item.captureSiteId || item.siteId;
-      const sourceLabel=sourceId==='umeng-apm-crash' && sourceName(sourceId)==='友盟 APM' && englishHistory ? 'Umeng APM' : sourceName(sourceId);
-      const sourceUrl=submittedSourceUrl(item),meta=row.querySelector('.processing-meta');
-      const source=document.createElement(sourceUrl?'a':'span');source.className='processing-source';source.textContent=sourceLabel;source.dataset.i18nIgnore='';
-      if(sourceUrl) {
-        source.href=sourceUrl;source.target='_blank';source.rel='noopener noreferrer';source.title=englishHistory?'Open source issue details':'打开站点 Issue 详情';
-        source.onclick=event=>{
-          if(isCurrentSourceDetail(sourceUrl,location.href)) {
-            event.preventDefault();showToast(englishHistory?'This page is already the related issue detail.':'当前网页就是对应的 Issue 详情。',{
-              kind:'info',title:englishHistory?'Notice':'提示',mark:'i',duration:3000
-            });return;
-          }
-          if(openSourceDetailWindow(sourceUrl,(...args)=>window.open(...args))) event.preventDefault();
-        };
+  function captureQuotes() {
+    const bugMode=siteMode==='bugdone', language=readValue('language','en');
+    const current=[$(bugMode?'title':'capture-title').value,$(bugMode?'description':'capture-description').value].filter(Boolean).join('\n');
+    const records=bugMode?bugs:siteMode==='umeng'?umengState.records:capturedRecords;
+    const choices=Array.from(records.values(),record=>({
+      label:bugMode ? record.BugTitle || record.BugCode : record.title || record.number || record.recordId,
+      text:()=>{
+        if(bugMode) return [record.BugTitle,description(record)].filter(Boolean).join('\n');
+        const draft=siteMode==='umeng'?buildUmengDraft(record,umengStackMode,activeProfile || UMENG_PROFILE,language):buildCapturedDraft(record,activeProfile,language);
+        return [draft.title,draft.description].filter(Boolean).join('\n');
       }
-      const timeText=Number.isNaN(submittedAt.getTime()) ? (englishHistory?' · Submission time unknown':' · 提交时间未知')
-        : ` · ${englishHistory?'Submitted':'提交于'} ${submittedAt.toLocaleString(englishHistory?'en-CA':'zh-CN',{hour12:false})}`;
-      meta.append(source,document.createTextNode(`${timeText}${item.workspaceAlias ? ` · ${item.workspaceAlias}` : ''}`));
-      const status = row.querySelector('.processing-status');
-      const saved = processingStates.get(item);
-      const context = `${$('api').value}:${$('workspace').value}:${connectionCacheTag($('api').value, $('token').value)}`;
-      if (saved?.context === context) setProcessingStatus(status, saved.result);
-      else status.textContent = item.status ? `Multica 状态：${issueStatusLabel(item.status)}（提交时）` : 'Multica 状态：待查询';
-      processingRows.set(item, status);
-      const workspace=$('workspace').value,issueItem={...item,identifier:item.identifier || saved?.result?.issue?.identifier || ''};
-      const issueWebUrl=multicaIssueWebUrl({api:$('api').value,workspace,workspaceAlias:workspace ? $('workspace').selectedOptions[0]?.textContent || config.workspaceAlias : ''},issueItem);
-      const detail=document.createElement('button');detail.type='button';detail.className='text-button processing-detail';detail.textContent=englishHistory?'AI Issue Detail':'AI 任务详情';
-      if(issueWebUrl) {
-        detail.title=englishHistory?'Open this issue in the Multica app':'在 Multica 客户端打开此任务';
-        detail.onclick=()=>{const openUrl=multicaIssueOpenUrl(issueWebUrl);if(openUrl) window.location.assign(openUrl);};
-      } else {detail.disabled=true;detail.title=englishHistory?'Select the original service and workspace to open this issue':'请选择任务提交时的服务和工作空间';}
-      row.querySelector('.processing-item-actions').append(detail);
-      const remove=row.querySelector('.processing-delete');remove.textContent=englishHistory?'Delete':'删除';remove.title=englishHistory?'Delete local history record':'删除本地处理记录';
-      remove.onclick = () => {
-        const prompt=englishHistory?'Delete this local history record? The Multica issue will remain.':'确定删除这条本地处理记录吗？Multica 中的任务不会被删除。';
-        if(!window.confirm(prompt)) return;
-        forgetSubmitted(item);renderProcessing();renderBugs();message(englishHistory?'Local history record deleted. The Multica issue remains.':'已从本地处理列表删除；不会删除 Multica 中的任务。');
-      };
-      list.append(row);
-    }
+    }));
+    return {current,choices};
   }
-  function setProcessingStatus(el, result) {
-    el.dataset.kind = result.kind;
-    if (result.kind === 'ready') el.textContent = `Multica 状态：${issueStatusLabel(result.status)}`;
-    else if (result.kind === 'missing') el.textContent = 'Multica 状态：未找到对应任务';
-    else if (result.kind === 'unavailable') el.textContent = 'Multica 状态：请切换到提交时的服务和工作区';
-    else el.textContent = `Multica 状态：查询失败（${String(result.error?.message || '请稍后重试').slice(0, 90)}）`;
+  function renderProcessing() {
+    board ||= createBoard({root,$,settings,request,readValue,writeValue,profileRegistry,showToast,uploadLocalAttachment,captureQuotes,
+      syncHistory,items:()=>submittedBugs,remove:item=>{syncHistory();forgetSubmitted(item);if(siteMode==='bugdone')renderBugs();}});
+    board.render();
   }
-  async function refreshProcessingStatuses(force = false) {
-    if (processingRefreshPromise) {await processingRefreshPromise;return refreshProcessingStatuses(force);}
-    const visible=[...processingRows.keys()],site=processingSiteSelection;
-    if (!visible.length) return;
-    let c;
-    try { c = settings(); }
-    catch (_) { processingRows.forEach(el => { delete el.dataset.kind; el.textContent = 'Multica 状态：请先完成 API 和工作区配置'; }); return; }
-    const context = `${c.api}:${c.workspace}:${connectionCacheTag(c.api, c.token)}`;
-    if (!force && processingRefreshContext === `${context}:${site}` && Date.now() - processingRefreshAt < 60000) return;
-    $('refresh-processing').disabled = true;
-    processingRows.forEach(el => { delete el.dataset.kind; el.textContent = 'Multica 状态：查询中…'; });
-    processingRefreshPromise = loadSubmittedStatuses(visible, c, request(c), (item, result) => {
-      processingStates.set(item, { context, result });
-      const el = processingRows.get(item);
-      if (el && el.isConnected && processingSiteSelection===site && `${$('api').value}:${$('workspace').value}:${connectionCacheTag($('api').value, $('token').value)}` === context)
-        setProcessingStatus(el, result);
-    }).finally(() => {
-      processingRefreshAt = Date.now(); processingRefreshContext = `${context}:${site}`;
-      processingRefreshPromise = null;renderProcessing();
-    });
-    return processingRefreshPromise;
-  }
+  function refreshProcessingStatuses(force=false) { return board?.refresh(force); }
   const mount=createMount({
     get siteMode(){return siteMode},
     get SCRIPT_VERSION(){return SCRIPT_VERSION},
@@ -968,7 +947,6 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     get builtinOverrides(){return builtinOverrides},set builtinOverrides(value){builtinOverrides=value},
     get profileRegistry(){return profileRegistry},
     get config(){return config},set config(value){config=value},
-    get processingSiteSelection(){return processingSiteSelection},set processingSiteSelection(value){processingSiteSelection=value},
     get launchPosition(){return launchPosition},set launchPosition(value){launchPosition=value},
     get connectionPhase(){return connectionPhase},
     get setConnectionPhase(){return setConnectionPhase},
@@ -1001,6 +979,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     get configuredServers(){return configuredServers},
     get renderServers(){return renderServers},
     get applyCatalog(){return applyCatalog},
+    get syncAgentAvatars(){return syncAgentAvatars},
     get applyTaskDefaultLabel(){return applyTaskDefaultLabel},
     get loadWorkspaceData(){return loadWorkspaceData},
     get connect(){return connect},

@@ -9,7 +9,9 @@ export async function buildAll(){
  await save('.generated/version.js',`export const SCRIPT_VERSION = ${JSON.stringify(pkg.version)};\n`);
  const base={absWorkingDir:root,bundle:true,platform:'browser',format:'iife',target:'es2020',minify:false,keepNames:true,charset:'utf8',legalComments:'none',logLevel:'warning'};
  const page=await build({...base,entryPoints:['src/platform/page-world.js'],write:false});await save('.generated/page-world.txt',page.outputFiles[0].text);
- const banner=(await readFile(path.join(root,'src/userscript.meta.txt'),'utf8')).replaceAll('__VERSION__',pkg.version).trimEnd()+'\n';
+ const markedLicense=await readFile(path.join(root,'node_modules/marked/LICENSE.md'),'utf8');
+ const notices=markedLicense.slice(markedLicense.indexOf('## Marked')).trim().split('\n').map(line=>'// '+line.trimEnd()).join('\n').replace(/ +$/gm,'');
+ const banner=(await readFile(path.join(root,'src/userscript.meta.txt'),'utf8')).replaceAll('__VERSION__',pkg.version).trimEnd()+'\n'+notices+'\n';
  const result=await build({...base,entryPoints:['src/index.js'],loader:{'.css':'text','.html':'text','.txt':'text'},banner:{js:banner},write:false,metafile:true});
  const code=result.outputFiles[0].text;new Script(code);
  if(!code.startsWith('// ==UserScript==')||(code.match(/==UserScript==/g)||[]).length!==1)throw Error('Invalid userscript metadata');

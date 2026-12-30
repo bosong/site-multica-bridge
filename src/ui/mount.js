@@ -1,3 +1,4 @@
+import {bindAgentPicker} from './agent-picker.js';
 import {drawerBackgroundTheme} from './drawer-handle.js';
 import { BUGDONE_PROFILE, BUILTIN_PROFILES, PROFILE_TEMPLATE, PAGE_TEXT_TEMPLATE, PAGE_BLANK_TEMPLATE } from '../sites/builtins.js';
 import { entryShouldShow, testProfileSample } from '../capture/matching.js';
@@ -440,8 +441,6 @@ export function createMount(ctx) {
     };
     ctx.$('capture-title').addEventListener('input', () => { ctx.$('capture-title').dataset.generated = 'false'; keepManualCapture(); });
     ctx.$('capture-description').addEventListener('input', () => { ctx.$('capture-description').dataset.generated = 'false'; keepManualCapture(); });
-    ctx.$('processing-site').onchange=()=>{ctx.processingSiteSelection=ctx.$('processing-site').value;ctx.renderProcessing();void ctx.refreshProcessingStatuses();};
-    ctx.$('refresh-processing').onclick = () => { void ctx.refreshProcessingStatuses(true); };
     ctx.$('agent-task').onchange = () => { ctx.$('submit').disabled = !ctx.$('agent-task').checked; if (!ctx.$('agent-task').checked) ctx.message('当前桥接只支持智能体任务。'); };
     ctx.$('open-multica').onclick = () => {
       // 桌面端注册 multica://；网页无法直接查询安装状态，用失焦和原生回执判断是否需要回退。
@@ -489,6 +488,8 @@ export function createMount(ctx) {
     const keepManualBug = () => { if (!ctx.$('bug').value) { ctx.$('bug').dataset.manual='true';ctx.currentId=''; } };
     ctx.$('title').addEventListener('input', () => { ctx.$('title').dataset.generated = 'false'; keepManualBug(); });
     ctx.$('description').addEventListener('input', () => { ctx.$('description').dataset.generated = 'false'; keepManualBug(); });
+    const syncAgent=bindAgentPicker(ctx.$('agent'));
+    bindAgentPicker(ctx.$('default-agent'));
     ctx.$('agent').addEventListener('change', () => { ctx.config.agent = ctx.$('agent').value; try { ctx.writeValue('config', { ...ctx.config, agent: ctx.config.agent }); } catch (e) { ctx.debug('智能体选择保存失败', { errorType: e.name }, 'warn'); } });
     ctx.renderAgentChoices(ctx.config, catalog.agents || ctx.readValue(agentCacheKey(ctx.config), []));
     ctx.$('default-agent').addEventListener('change', () => {
@@ -496,6 +497,7 @@ export function createMount(ctx) {
       ctx.config.defaultAgent = ctx.$('default-agent').value;
       ctx.config.defaultAgentCustomized = true;
       if (!ctx.$('agent').value || ctx.$('agent').value === previous) ctx.$('agent').value = ctx.config.defaultAgent;
+      syncAgent();
       ctx.config.agent = ctx.$('agent').value;
       try { ctx.persistConfig({ ...ctx.config }); ctx.message('默认处理智能体已保存。', 'success'); }
       catch (e) { ctx.message('默认处理智能体保存失败。', 'error'); }
@@ -533,6 +535,7 @@ export function createMount(ctx) {
       ctx.config = { ...ctx.config, project: ctx.$('default-project').value, defaultAgent: ctx.$('default-agent').value,
         agent: ctx.$('agent').value, label: ctx.$('default-label').value };
       ctx.persistConfig(ctx.config);
+      void ctx.syncAgentAvatars();
       ctx.message('已切换工作区，相关选项已更新。', 'success');
     }));
     for (const id of ['default-project', 'default-label']) ctx.$(id).addEventListener('change', () => {
