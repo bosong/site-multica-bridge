@@ -1,3 +1,7 @@
+import {createAvatarLoader} from '../multica/avatar.js';
+
+const loadAvatar=createAvatarLoader(typeof GM_xmlhttpRequest==='function'?GM_xmlhttpRequest:null);
+
 // Multica 的相对头像地址以服务地址为基准，不能指向插件所在的网页。
 export function avatarSource(value,api) {
   if (typeof value!=='string') return '';
@@ -24,9 +28,19 @@ export function agentAvatar(name,source='',doc=document) {
   else if (source) {
     const image=doc.createElement('img');
     image.alt='';image.referrerPolicy='no-referrer';image.loading='lazy';
-    image.onerror=()=>image.remove();
-    image.src=source;
+    const direct=()=>{
+      image.onerror=()=>image.remove();
+      image.src=source;
+    };
     face.append(image);
+    const download=loadAvatar(source);
+    if (download) {
+      download.then(data=>{
+        if (!data) return direct();
+        image.onerror=direct;
+        image.src=data;
+      });
+    } else direct();
   }
   return face;
 }
@@ -56,7 +70,7 @@ export function bindAgentPicker(select) {
   if (label) label.htmlFor=trigger.id;
   select.hidden=true;
   select.after(trigger);
-  let previous='',close;
+  let previous='',previousOption,close;
   function sync() {
     const option=select.selectedOptions[0];
     const name=select.getAttribute('aria-label') || label?.textContent || '';
@@ -65,8 +79,10 @@ export function bindAgentPicker(select) {
     const title=select.title || option?.textContent || name;
     if (trigger.title!==title) trigger.title=title;
     if (key!==previous || select.disabled) close?.();
-    if (key===previous) return;
+    // 手动刷新目录时即使 URL 相同也重新挂载，允许上次失败的图片重试。
+    if (key===previous && previousOption===option) return;
     previous=key;
+    previousOption=option;
     trigger.setAttribute('aria-label',[name,option?.textContent].filter(Boolean).join(' · '));
     paint(trigger,option);
   }

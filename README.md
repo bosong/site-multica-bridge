@@ -4,35 +4,7 @@
 
 Capture an issue from BugDone, Umeng APM, GitHub Issues, or any HTTPS page. Assign it to a Multica agent, follow the run, and reply from the same browser tab.
 
-**[Install v3.1.4](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
-
-## Preview
-
-The board groups submissions across sites. Open a card to see what the agent tried, read its latest question, and send a follow-up. All previews use sample data.
-
-| AI tasks across sites | Run details and replies |
-| --- | --- |
-| ![Four submissions with status filters and an unread question](./assets/board-list-en.png) | ![Public steps and a reply drafted on the original issue](./assets/board-detail-en.png) |
-
-<details>
-<summary>See Markdown replies and the agent menu</summary>
-
-| Markdown tables and checklists | Choose a reply recipient |
-| --- | --- |
-| ![Session recovery test results rendered as a table and checklist](./assets/board-markdown-en.png) | ![Agent menu showing an image, emoji, and a fallback initial](./assets/agent-picker-en.png) |
-
-</details>
-
-<details>
-<summary>See task creation, site profiles, and sidebar settings</summary>
-
-![Review a draft, select an agent, and check attachments](./assets/ui-preview-en.png)
-
-![Built-in capture rules and the site profile editor](./assets/site-profiles-preview-en.png)
-
-![Sidebar settings beside a sample issue list](./assets/sidebar-preview-en.png)
-
-</details>
+**[Install v3.1.5](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
 
 ## Install and connect
 
@@ -90,6 +62,34 @@ A configured site can also use **manual entry** without a captured issue. Tasks 
 In **Site profiles**, you can edit built-in rules or import and export JSON profiles, test mappings with sample responses, restore the previous version, and enable or disable profiles. Expanded observation rules are disabled until reviewed and enabled again. Profiles declare rules; they cannot run arbitrary page JavaScript or include tokens and cookies.
 
 Profile references: [field guide](./doc/site-profile-guide.md), [BugDone](./doc/site-profiles/bugdone.json), [Umeng APM](./doc/site-profiles/umeng-apm-crash.json), [GitHub Issues](./doc/site-profiles/github-issues.json), [text template](./doc/site-profiles/example-text-page.json), [blank template](./doc/site-profiles/example-blank-page.json), [custom site template](./doc/site-profiles/example-issues.json), and [sample response](./doc/site-profiles/example-response.json).
+
+## Preview
+
+The board groups submissions across sites. Open a card to see what the agent tried, read its latest question, and send a follow-up. All previews use sample data.
+
+| AI tasks across sites | Run details and replies |
+| --- | --- |
+| ![Four submissions with status filters and an unread question](./assets/board-list-en.png) | ![Public steps and a reply drafted on the original issue](./assets/board-detail-en.png) |
+
+<details>
+<summary>See Markdown replies and the agent menu</summary>
+
+| Markdown tables and checklists | Choose a reply recipient |
+| --- | --- |
+| ![Session recovery test results rendered as a table and checklist](./assets/board-markdown-en.png) | ![Agent menu showing an image, emoji, and a fallback initial](./assets/agent-picker-en.png) |
+
+</details>
+
+<details>
+<summary>See task creation, site profiles, and sidebar settings</summary>
+
+![Review a draft, select an agent, and check attachments](./assets/ui-preview-en.png)
+
+![Built-in capture rules and the site profile editor](./assets/site-profiles-preview-en.png)
+
+![Sidebar settings beside a sample issue list](./assets/sidebar-preview-en.png)
+
+</details>
 
 ## Creating tasks and following progress
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site 接入 Multica
 // @namespace    local.site.multica
-// @version      3.1.4
+// @version      3.1.5
 // @description  多站点信息捕获与 Multica 智能体任务桥接
 // @updateURL    https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
 // @downloadURL  https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
@@ -340,10 +340,10 @@
   }
   __name(validateConnection, "validateConnection");
   function validateStoredConfig(c) {
-    const api = c.api?.trim() ? validateConnection({ ...c, token: "validate-root-only" }).api : "";
+    const api2 = c.api?.trim() ? validateConnection({ ...c, token: "validate-root-only" }).api : "";
     if (c.workspace && !UUID.test(c.workspace)) throw Error("工作区 ID 必须是完整 UUID，或留空");
     if (c.project && !UUID.test(c.project)) throw Error("项目 ID 必须是完整 UUID，或留空");
-    return { ...c, api, token: String(c.token || "").trim() };
+    return { ...c, api: api2, token: String(c.token || "").trim() };
   }
   __name(validateStoredConfig, "validateStoredConfig");
   function agentCacheKey(c) {
@@ -376,9 +376,9 @@
     throw Error(`读取 ${key} 列表失败：响应结构不受支持`);
   }
   __name(listItems, "listItems");
-  function connectionCacheTag(api, token) {
+  function connectionCacheTag(api2, token) {
     let hash = 2166136261;
-    for (const char of `${api}
+    for (const char of `${api2}
 ${token}`) {
       hash ^= char.charCodeAt(0);
       hash = Math.imul(hash, 16777619);
@@ -398,15 +398,15 @@ ${token}`) {
     return { text: "待连接", color: "#eab308" };
   }
   __name(connectionBadge, "connectionBadge");
-  async function verifyConnection(api) {
-    const response = await api("GET", "/api/me");
+  async function verifyConnection(api2) {
+    const response = await api2("GET", "/api/me");
     if (response.status !== 200) throw Error(`连接验证失败（HTTP ${response.status}），请检查地址和令牌`);
   }
   __name(verifyConnection, "verifyConnection");
-  async function refreshAgentAvatars(catalog, api, now = Date.now()) {
+  async function refreshAgentAvatars(catalog, api2, now = Date.now()) {
     const age = now - catalog?.avatarsCheckedAt;
     if (!catalog?.agents?.length || age >= 0 && age < 6e4) return catalog;
-    const { status, data } = await api("GET", "/api/agents");
+    const { status, data } = await api2("GET", "/api/agents");
     if (status !== 200) return catalog;
     const images = /* @__PURE__ */ new Map();
     for (const row of listItems(data, "agents")) {
@@ -1178,8 +1178,76 @@ ${selected}`,
   }
   __name(testProfileSample, "testProfileSample");
 
+  // src/multica/avatar.js
+  var api = "https://api.multica.ai";
+  var staticHost = "https://static.multica.ai";
+  var maxBytes = 2 * 1024 * 1024;
+  function imageData(response, source) {
+    if (response.status !== 200) return null;
+    const url = new URL(response.finalUrl || source);
+    if (url.username || url.password || url.origin !== staticHost && url.origin !== api) return null;
+    const mime = /^content-type:[ \t]*([^;\s]+)/im.exec(response.responseHeaders)?.[1].toLowerCase();
+    if (!/^image\/(?:webp|png|jpeg|gif|avif|bmp|x-icon|vnd\.microsoft\.icon)$/.test(mime)) return null;
+    const buffer = response.response;
+    if (!buffer?.byteLength || buffer.byteLength > maxBytes) return null;
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+    return "data:" + mime + ";base64," + btoa(binary);
+  }
+  __name(imageData, "imageData");
+  function createAvatarLoader(gm) {
+    const pending = /* @__PURE__ */ new Map(), cache = /* @__PURE__ */ new Map();
+    let size = 0;
+    return /* @__PURE__ */ __name(function load(source) {
+      if (typeof gm !== "function" || !source.startsWith(api + "/api/avatars/")) return null;
+      const url = new URL(source);
+      if (!/^\/api\/avatars\/[\w-]+\/.+/.test(url.pathname)) return null;
+      if (pending.has(source)) return pending.get(source);
+      const hit = cache.get(source);
+      if (hit) return Promise.resolve(hit);
+      const job = new Promise((resolve) => {
+        const fail = /* @__PURE__ */ __name(() => resolve(null), "fail");
+        gm({
+          method: "GET",
+          url: source,
+          anonymous: true,
+          redirect: "follow",
+          responseType: "arraybuffer",
+          timeout: 1e4,
+          onload: /* @__PURE__ */ __name((response) => {
+            try {
+              resolve(imageData(response, source));
+            } catch {
+              fail();
+            }
+          }, "onload"),
+          onerror: fail,
+          ontimeout: fail,
+          onabort: fail
+        });
+      }).catch(() => null).then((data) => {
+        pending.delete(source);
+        if (data) {
+          cache.set(source, data);
+          size += data.length;
+          while (cache.size > 64 || size > 8 * 1024 * 1024) {
+            const oldest = cache.keys().next().value;
+            size -= cache.get(oldest).length;
+            cache.delete(oldest);
+          }
+        }
+        return data;
+      });
+      pending.set(source, job);
+      return job;
+    }, "load");
+  }
+  __name(createAvatarLoader, "createAvatarLoader");
+
   // src/ui/agent-picker.js
-  function avatarSource(value, api) {
+  var loadAvatar = createAvatarLoader(typeof GM_xmlhttpRequest === "function" ? GM_xmlhttpRequest : null);
+  function avatarSource(value, api2) {
     if (typeof value !== "string") return "";
     const raw = value.trim();
     if (raw.startsWith("emoji:")) {
@@ -1188,8 +1256,8 @@ ${selected}`,
     }
     if (!/^(?:https?:\/\/|\/(?!\/))/i.test(raw) || /[\\\x00-\x1f]/.test(raw)) return "";
     try {
-      const url = new URL(raw, api);
-      const local = url.protocol === "http:" && url.origin === api && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      const url = new URL(raw, api2);
+      const local = url.protocol === "http:" && url.origin === api2 && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
       return (url.protocol === "https:" || local) && !url.username && !url.password ? url.href : "";
     } catch {
       return "";
@@ -1208,9 +1276,19 @@ ${selected}`,
       image.alt = "";
       image.referrerPolicy = "no-referrer";
       image.loading = "lazy";
-      image.onerror = () => image.remove();
-      image.src = source;
+      const direct = /* @__PURE__ */ __name(() => {
+        image.onerror = () => image.remove();
+        image.src = source;
+      }, "direct");
       face.append(image);
+      const download = loadAvatar(source);
+      if (download) {
+        download.then((data) => {
+          if (!data) return direct();
+          image.onerror = direct;
+          image.src = data;
+        });
+      } else direct();
     }
     return face;
   }
@@ -1240,7 +1318,7 @@ ${selected}`,
     if (label) label.htmlFor = trigger.id;
     select.hidden = true;
     select.after(trigger);
-    let previous = "", close;
+    let previous = "", previousOption, close;
     function sync() {
       const option = select.selectedOptions[0];
       const name = select.getAttribute("aria-label") || label?.textContent || "";
@@ -1249,8 +1327,9 @@ ${selected}`,
       const title = select.title || option?.textContent || name;
       if (trigger.title !== title) trigger.title = title;
       if (key !== previous || select.disabled) close?.();
-      if (key === previous) return;
+      if (key === previous && previousOption === option) return;
       previous = key;
+      previousOption = option;
       trigger.setAttribute("aria-label", [name, option?.textContent].filter(Boolean).join(" · "));
       paint(trigger, option);
     }
@@ -1410,9 +1489,9 @@ ${selected}`,
     return `task:${VERSION}:${c.api}:${c.workspace}:${id2}`;
   }
   __name(cacheKey, "cacheKey");
-  async function findExisting(api, id2) {
+  async function findExisting(api2, id2) {
     for (let offset = 0; offset < 5e3; offset += 50) {
-      const r = await api("GET", `/api/issues/search?q=${encodeURIComponent(marker(id2))}&include_closed=true&limit=50&offset=${offset}`);
+      const r = await api2("GET", `/api/issues/search?q=${encodeURIComponent(marker(id2))}&include_closed=true&limit=50&offset=${offset}`);
       if (r.status !== 200 || !Array.isArray(r.data?.issues)) throw Error("查询已有任务失败；已停止创建以防重复");
       const hit = r.data.issues.find((x2) => x2.id && owns(x2, id2));
       if (hit) return hit;
@@ -1421,15 +1500,15 @@ ${selected}`,
     throw Error("搜索结果过多，无法确认是否重复；请人工核对");
   }
   __name(findExisting, "findExisting");
-  async function lookupSubmittedIssue(api, item) {
+  async function lookupSubmittedIssue(api2, item) {
     if (item.issueId) {
-      const r = await api("GET", `/api/issues/${encodeURIComponent(item.issueId)}`);
+      const r = await api2("GET", `/api/issues/${encodeURIComponent(item.issueId)}`);
       if (r.status === 200) {
         if (!r.data?.id || r.data.id !== item.issueId) throw Error("任务响应 ID 不匹配");
         if (item.api || owns(r.data, item.bugId)) return r.data;
       } else if (r.status !== 404) throw Error(`任务状态查询失败（HTTP ${r.status}）`);
     }
-    return item.bugId ? findExisting(api, item.bugId) : null;
+    return item.bugId ? findExisting(api2, item.bugId) : null;
   }
   __name(lookupSubmittedIssue, "lookupSubmittedIssue");
   function issueStatusLabel(status) {
@@ -1438,7 +1517,7 @@ ${selected}`,
     return labels[value] || value || "未知";
   }
   __name(issueStatusLabel, "issueStatusLabel");
-  async function loadSubmittedStatuses(items, c, api, report, current = () => true) {
+  async function loadSubmittedStatuses(items, c, api2, report, current = () => true) {
     let next = 0;
     const worker = /* @__PURE__ */ __name(async () => {
       while (next < items.length && current()) {
@@ -1448,7 +1527,7 @@ ${selected}`,
           continue;
         }
         try {
-          const issue = await lookupSubmittedIssue(api, item);
+          const issue = await lookupSubmittedIssue(api2, item);
           if (current()) await report(item, issue ? { kind: "ready", status: issue.status, issue } : { kind: "missing" });
         } catch (error) {
           if (current()) report(item, { kind: "error", error });
@@ -1458,15 +1537,15 @@ ${selected}`,
     await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker));
   }
   __name(loadSubmittedStatuses, "loadSubmittedStatuses");
-  async function submitOnce({ c, bug, body, api, get, set, prepareBody }) {
+  async function submitOnce({ c, bug, body, api: api2, get, set, prepareBody }) {
     const key = cacheKey(c, bug.BugId);
     const record = get(key, null);
     if (record?.id) {
-      const r2 = await api("GET", `/api/issues/${encodeURIComponent(record.id)}`);
+      const r2 = await api2("GET", `/api/issues/${encodeURIComponent(record.id)}`);
       if (r2.status === 200 && owns(r2.data, bug.BugId)) return { issue: r2.data, existing: true };
       throw Error("已有本地关联，但任务暂时无法核验；请检查权限、归档或标题修改，已停止重复创建");
     }
-    const hit = await findExisting(api, bug.BugId);
+    const hit = await findExisting(api2, bug.BugId);
     if (hit) {
       set(key, { id: hit.id });
       return { issue: hit, existing: true };
@@ -1474,7 +1553,7 @@ ${selected}`,
     if (record?.pending) throw Error("上次提交结果未确认，当前搜索仍未找到任务。请在 Multica 人工核对；脚本不会自动再次创建。");
     if (prepareBody) body = await prepareBody(body);
     set(key, { pending: true, time: (/* @__PURE__ */ new Date()).toISOString() });
-    const r = await api("POST", "/api/issues", body);
+    const r = await api2("POST", "/api/issues", body);
     let issue;
     if (r.status === 201 && owns(r.data, bug.BugId) && r.data.id) issue = r.data;
     else if (r.status === 409 && r.data?.code === "active_duplicate_issue" && r.data.issue?.id && owns(r.data.issue, bug.BugId)) issue = r.data.issue;
@@ -1490,20 +1569,20 @@ ${selected}`,
     return typeof issue?.title === "string" && (issue.title.includes(mark) || typeof issue.description === "string" && issue.description.includes(mark));
   }
   __name(issueHasSource, "issueHasSource");
-  async function submitDraftOnce({ c, draft, body, api, get, set, prepareBody }) {
+  async function submitDraftOnce({ c, draft, body, api: api2, get, set, prepareBody }) {
     if (!draft?.sourceKey) throw Error("缺少稳定来源键，不能执行自动查重创建");
     const mark = sourceMarker(draft.sourceKey);
     if (!issueHasSource(body, mark)) throw Error("标题或描述缺少来源标记，无法可靠查重；请在信息捕获中重新生成");
     const key = `task-source:${VERSION}:${c.api}:${c.workspace}:${draft.sourceKey}`;
     const saved = get(key, null);
     if (saved?.id) {
-      const response2 = await api("GET", `/api/issues/${encodeURIComponent(saved.id)}`);
+      const response2 = await api2("GET", `/api/issues/${encodeURIComponent(saved.id)}`);
       if (response2.status === 200 && issueHasSource(response2.data, mark)) return { issue: response2.data, existing: true };
       throw Error("本地关联任务无法核验；已停止重复创建");
     }
     for (let offset = 0; offset < 5e3; offset += 50) {
       const path = `/api/issues/search?q=${encodeURIComponent(mark)}&include_closed=true&limit=50&offset=${offset}`;
-      const response2 = await api("GET", path);
+      const response2 = await api2("GET", path);
       if (response2.status !== 200 || !Array.isArray(response2.data?.issues)) throw Error("查询已有任务失败；已停止创建以防重复");
       const found = response2.data.issues.find((issue2) => issue2.id && issueHasSource(issue2, mark));
       if (found) {
@@ -1516,7 +1595,7 @@ ${selected}`,
     if (saved?.pending) throw Error("上次提交结果未确认；请先在 Multica 核对，脚本不会自动重发");
     const prepared = prepareBody ? await prepareBody(body) : body;
     set(key, { pending: true, time: (/* @__PURE__ */ new Date()).toISOString() });
-    const response = await api("POST", "/api/issues", prepared);
+    const response = await api2("POST", "/api/issues", prepared);
     let issue;
     if (response.status === 201 && response.data?.id && issueHasSource(response.data, mark)) issue = response.data;
     else if (response.status === 409 && response.data?.code === "active_duplicate_issue" && response.data.issue?.id && issueHasSource(response.data.issue, mark)) issue = response.data.issue;
@@ -1528,19 +1607,19 @@ ${selected}`,
     return { issue, existing: response.status === 409 };
   }
   __name(submitDraftOnce, "submitDraftOnce");
-  async function submitManualOnce({ c, draft, body, api, get, set, prepareBody }) {
+  async function submitManualOnce({ c, draft, body, api: api2, get, set, prepareBody }) {
     if (!draft?.draftId || draft.sourceKey) throw Error("手动草稿缺少本次捕获标识");
     const key = `task-manual:${VERSION}:${c.api}:${c.workspace}:${draft.draftId}`;
     const saved = get(key, null);
     if (saved?.id) {
-      const response2 = await api("GET", `/api/issues/${encodeURIComponent(saved.id)}`);
+      const response2 = await api2("GET", `/api/issues/${encodeURIComponent(saved.id)}`);
       if (response2.status === 200 && response2.data?.id === saved.id) return { issue: response2.data, existing: true };
       throw Error("本次手动草稿的已提交任务暂时无法核验；已停止重复创建");
     }
     if (saved?.pending) throw Error("本次手动草稿的提交结果未确认；请先在 Multica 核对");
     const prepared = prepareBody ? await prepareBody(body) : body;
     set(key, { pending: true, time: (/* @__PURE__ */ new Date()).toISOString() });
-    const response = await api("POST", "/api/issues", prepared);
+    const response = await api2("POST", "/api/issues", prepared);
     if (response.status !== 201 || !response.data?.id) {
       if ([400, 401, 403, 404, 422, 429].includes(response.status)) set(key, null);
       throw Error(`创建未确认（HTTP ${response.status}）；请在 Multica 核对后再操作`);
@@ -1559,8 +1638,8 @@ ${selected}`,
   __name(submitTaskOnce, "submitTaskOnce");
 
   // src/multica/feedback.js
-  async function readRows(api, path, label, valid) {
-    const { status, data } = await api("GET", path);
+  async function readRows(api2, path, label, valid) {
+    const { status, data } = await api2("GET", path);
     if (status !== 200) throw Error(`${label}读取失败（HTTP ${status}）`);
     if (!Array.isArray(data) || !data.every(valid)) throw Error(`${label}响应格式异常`);
     return data;
@@ -1575,19 +1654,19 @@ ${selected}`,
     return (row) => typeof row?.id === "string" && row.id.trim() !== "" && (row.issue_id == null || row.issue_id === issueId);
   }
   __name(issueRow, "issueRow");
-  async function loadRuns(api, issueId) {
-    return readRows(api, `/api/issues/${pathId(issueId)}/task-runs`, "运行记录", issueRow(issueId));
+  async function loadRuns(api2, issueId) {
+    return readRows(api2, `/api/issues/${pathId(issueId)}/task-runs`, "运行记录", issueRow(issueId));
   }
   __name(loadRuns, "loadRuns");
-  async function loadComments(api, issueId, summary = false) {
-    return readRows(api, `/api/issues/${pathId(issueId)}/comments` + (summary ? "?summary=true&limit=10" : ""), "评论", issueRow(issueId));
+  async function loadComments(api2, issueId, summary = false) {
+    return readRows(api2, `/api/issues/${pathId(issueId)}/comments` + (summary ? "?summary=true&limit=10" : ""), "评论", issueRow(issueId));
   }
   __name(loadComments, "loadComments");
-  async function loadRunMessages(api, runId, since = 0) {
+  async function loadRunMessages(api2, runId, since = 0) {
     if (!Number.isInteger(since) || since < 0 || since > 2147483647) throw Error("无效的消息序号");
     const query = since ? `?since=${since}` : "";
     return readRows(
-      api,
+      api2,
       `/api/tasks/${pathId(runId)}/messages${query}`,
       "运行消息",
       (row) => Number.isInteger(row?.seq) && row.seq >= 0 && typeof row.type === "string" && (row.task_id == null || row.task_id === runId)
@@ -1668,13 +1747,13 @@ ${selected}`,
     return { steps, since };
   }
   __name(mergeSteps, "mergeSteps");
-  function refreshItems(items, config, api, current, report, detail = false) {
-    return loadSubmittedStatuses(items, config, api, async (item, result) => {
+  function refreshItems(items, config, api2, current, report, detail = false) {
+    return loadSubmittedStatuses(items, config, api2, async (item, result) => {
       if (result.issue) {
         if (result.issue.workspace_id && result.issue.workspace_id !== config.workspace)
           return report(item, { kind: "unavailable" });
         const id2 = result.issue.id;
-        const [runs, comments] = await Promise.allSettled([loadRuns(api, id2), loadComments(api, id2, !detail)]);
+        const [runs, comments] = await Promise.allSettled([loadRuns(api2, id2), loadComments(api2, id2, !detail)]);
         if (!current()) return;
         result.runs = runs.value;
         result.comments = comments.value;
@@ -1778,14 +1857,14 @@ ${selected}`,
     const identifier = String(item?.identifier || "").trim();
     const workspace = String(config?.workspaceAlias || "").trim().toLowerCase();
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(identifier) || !workspace) return "";
-    const api = locationOf(config?.api);
-    if (!api || !["https:", "http:"].includes(api.protocol) || api.username || api.password || api.search || api.hash) return "";
+    const api2 = locationOf(config?.api);
+    if (!api2 || !["https:", "http:"].includes(api2.protocol) || api2.username || api2.password || api2.search || api2.hash) return "";
     const itemApi = item?.api ? locationOf(item.api) : null;
-    if (item?.api && (!itemApi || itemApi.origin !== api.origin)) return "";
+    if (item?.api && (!itemApi || itemApi.origin !== api2.origin)) return "";
     if (item?.workspace && item.workspace !== config?.workspace) return "";
-    if (api.origin === "https://api.multica.ai") api.hostname = "multica.ai";
-    api.pathname = `/${encodeURIComponent(workspace)}/issues/${encodeURIComponent(identifier)}`;
-    return api.href;
+    if (api2.origin === "https://api.multica.ai") api2.hostname = "multica.ai";
+    api2.pathname = `/${encodeURIComponent(workspace)}/issues/${encodeURIComponent(identifier)}`;
+    return api2.href;
   }
   __name(multicaIssueWebUrl, "multicaIssueWebUrl");
   function multicaIssueOpenUrl(webUrl) {
@@ -3165,14 +3244,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return el;
   }
   __name(link, "link");
-  function files(el, attachments, api) {
+  function files(el, attachments, api2) {
     if (!Array.isArray(attachments)) return;
     for (const file of attachments) {
       const name = "↳ " + (file.filename || file.name || "Attachment");
       const path = file.attachment_download_url || file.download_url || file.markdown_url || file.url;
       try {
-        const url = new URL(path || "about:blank", api);
-        if (!url.username && !url.password && (url.protocol === "https:" || url.origin === api)) {
+        const url = new URL(path || "about:blank", api2);
+        if (!url.username && !url.password && (url.protocol === "https:" || url.origin === api2)) {
           el.append(link(name, url.href));
           continue;
         }
@@ -3494,8 +3573,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { issue, base: `/api/issues/${issue}`, agentId, runId, body, attachmentIds };
   }
   __name(prepare, "prepare");
-  async function recipients(api, reply) {
-    const { status, data } = await api("POST", reply.base + "/comments/trigger-preview", { ...reply.body });
+  async function recipients(api2, reply) {
+    const { status, data } = await api2("POST", reply.base + "/comments/trigger-preview", { ...reply.body });
     if (status !== 200 || !Array.isArray(data?.agents) || data.blocked != null && !Array.isArray(data.blocked)) {
       throw Error(`无法预览回复目标（HTTP ${status}）`);
     }
@@ -3505,8 +3584,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { agents, blocked, matched };
   }
   __name(recipients, "recipients");
-  async function checkRun(api, reply) {
-    const { status, data } = await api("GET", reply.base + "/task-runs?active=true");
+  async function checkRun(api2, reply) {
+    const { status, data } = await api2("GET", reply.base + "/task-runs?active=true");
     if (status !== 200 || !Array.isArray(data)) return "";
     const matches = data.filter((run2) => run2?.issue_id === reply.issue && run2.agent_id === reply.agentId && run2.status === "running" && UUID.test(run2.id) && (!reply.runId || run2.id === reply.runId));
     if (matches.length !== 1) return "";
@@ -3518,10 +3597,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return Object.assign(Error(`回复结果未确认（${detail}），请先刷新核对，避免重复发送`), { uncertain: true });
   }
   __name(unconfirmed, "unconfirmed");
-  async function send(api, reply, path, body) {
+  async function send(api2, reply, path, body) {
     let response;
     try {
-      response = await api("POST", reply.base + path, body);
+      response = await api2("POST", reply.base + path, body);
     } catch (error) {
       throw unconfirmed(error.message || "网络错误");
     }
@@ -3559,7 +3638,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { comment, warning, steered: steer && !warning };
   }
   __name(summarize2, "summarize");
-  async function postReply(api, issueId, options2) {
+  async function postReply(api2, issueId, options2) {
     const reply = prepare(issueId, options2);
     const { issue, agentId, runId, body, attachmentIds } = reply;
     if (options2.steer !== void 0 && typeof options2.steer !== "boolean") throw Error("插话选项无效");
@@ -3570,16 +3649,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (sending.has(issue)) throw Error("该任务正在发送回复");
     sending.add(issue);
     try {
-      if (agentId && !(await recipients(api, reply)).matched) throw Error("无法确认唯一目标智能体，已停止发送");
+      if (agentId && !(await recipients(api2, reply)).matched) throw Error("无法确认唯一目标智能体，已停止发送");
       let path = "/comments";
       if (steer) {
-        if (!await checkRun(api, reply)) throw Error("指定运行已结束或不支持插话");
+        if (!await checkRun(api2, reply)) throw Error("指定运行已结束或不支持插话");
         path = `/tasks/${runId}/supplements`;
         body.client_request_id = id(options2.clientRequestId ?? crypto.randomUUID(), "请求");
       } else if (attachmentIds.length) {
         body.attachment_ids = attachmentIds;
       }
-      const comment = await send(api, reply, path, body);
+      const comment = await send(api2, reply, path, body);
       return summarize2(comment, reply, steer);
     } finally {
       sending.delete(issue);
@@ -5133,7 +5212,7 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
   __name(createLocalizer, "createLocalizer");
 
   // .generated/version.js
-  var SCRIPT_VERSION = "3.1.4";
+  var SCRIPT_VERSION = "3.1.5";
 
   // src/ui/mount.js
   function createMount(ctx) {
@@ -5831,7 +5910,7 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
       ctx.$("connect").onclick = manuallyConnect;
       ctx.$("add-api").onclick = () => ctx.run(async () => {
         const c = validateConnection({ api: ctx.$("custom-api").value.trim(), token: "address-only" });
-        const saved = ctx.configuredServers().filter((api) => api !== "https://api.multica.ai");
+        const saved = ctx.configuredServers().filter((api2) => api2 !== "https://api.multica.ai");
         if (!saved.includes(c.api)) saved.push(c.api);
         ctx.writeValue("servers", saved);
         ctx.renderServers();
@@ -5895,15 +5974,15 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
         }
       });
       ctx.$("api").addEventListener("change", () => {
-        const api = ctx.$("api").value;
+        const api2 = ctx.$("api").value;
         ctx.setConnectionPhase("idle");
-        if (api === "__add__") {
+        if (api2 === "__add__") {
           ctx.$("custom-server-panel").hidden = false;
           ctx.$("custom-api").focus();
           return;
         }
         ctx.$("custom-server-panel").hidden = true;
-        ctx.fillSelect("workspace", ctx.readValue(`workspaces:${api}`, []), "", "请先连接", true);
+        ctx.fillSelect("workspace", ctx.readValue(`workspaces:${api2}`, []), "", "请先连接", true);
         for (const id2 of ["default-project", "task-project", "default-label", "task-label"]) ctx.fillSelect(id2, [], "", "请先连接");
         ctx.renderAgentChoices({ agent: "", defaultAgent: "" }, []);
         try {
@@ -7125,10 +7204,10 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     }
     __name(persistConfig, "persistConfig");
     function persistConnectionSettings() {
-      const api = $2("api").value === "__add__" ? config.api : $2("api").value, changed = config.api !== api;
+      const api2 = $2("api").value === "__add__" ? config.api : $2("api").value, changed = config.api !== api2;
       const next = validateStoredConfig({
         ...config,
-        api,
+        api: api2,
         token: $2("token").value,
         ...changed ? { workspace: "", workspaceAlias: "", project: "", projectAlias: "", defaultAgent: "", agent: "", label: "", projectCustomized: false, defaultAgentCustomized: false } : {}
       });
@@ -7530,7 +7609,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     }
     __name(configuredServers, "configuredServers");
     function renderServers() {
-      const servers = configuredServers().map((api) => ({ id: api, name: api === "https://api.multica.ai" ? "Multica 官方 · https://api.multica.ai" : api }));
+      const servers = configuredServers().map((api2) => ({ id: api2, name: api2 === "https://api.multica.ai" ? "Multica 官方 · https://api.multica.ai" : api2 }));
       if (config.api && !servers.some((item) => item.id === config.api)) servers.push({ id: config.api, name: config.api });
       fillSelect("api", servers, config.api, "选择 API 服务", true);
       const add = document.createElement("option");

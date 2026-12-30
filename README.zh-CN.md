@@ -4,35 +4,7 @@
 
 从 BugDone、友盟 APM、GitHub Issues 或任意 HTTPS 网页整理问题，指派给 Multica 智能体。在原网页就能查看执行进度、阅读反馈并继续回复。
 
-**[安装 v3.1.4](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [快速上手](#安装与升级) · [更新记录](./CHANGELOG.md)
-
-## 界面预览
-
-在「AI 任务看板」按站点和状态筛选任务。点开卡片可以查看智能体做过哪些检查、还有什么问题需要确认，并在原任务下回复。以下预览均使用合成数据。
-
-| 跨站点任务看板 | 执行步骤与回复 |
-| --- | --- |
-| ![按状态筛选任务，查看待回复和未读标记](./assets/board-list.png) | ![查看本轮执行步骤，并在原任务下补充浏览器版本](./assets/board-detail.png) |
-
-<details>
-<summary>查看 Markdown 回复和智能体选择器</summary>
-
-| Markdown 表格与清单 | 选择接收回复的智能体 |
-| --- | --- |
-| ![用表格对比修复前后的结果，用清单跟进测试](./assets/board-markdown.png) | ![候选列表展示图片头像、Emoji 和名称首字](./assets/agent-picker.png) |
-
-</details>
-
-<details>
-<summary>查看任务创建、站点配置和侧边栏设置</summary>
-
-![核对草稿、选择智能体并确认附件](./assets/ui-preview.png)
-
-![查看内置捕获规则和站点配置编辑器](./assets/site-profiles-preview.png)
-
-![在示例问题列表旁调整侧边栏显示方式](./assets/sidebar-preview.png)
-
-</details>
+**[安装 v3.1.5](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [快速上手](#安装与升级) · [更新记录](./CHANGELOG.md)
 
 ## 安装与升级
 
@@ -106,6 +78,34 @@
 - [文本捕获模板](./doc/site-profiles/example-text-page.json)与[空白填写模板](./doc/site-profiles/example-blank-page.json)
 - [自定义站点模板](./doc/site-profiles/example-issues.json)与[合成响应](./doc/site-profiles/example-response.json)
 - [设计基线](./doc/dynamic-capture-design.md)、[实施记录](./doc/multisite-implementation-plan.md)与[验收记录](./doc/local-acceptance.md)
+
+## 界面预览
+
+在「AI 任务看板」按站点和状态筛选任务。点开卡片可以查看智能体做过哪些检查、还有什么问题需要确认，并在原任务下回复。以下预览均使用合成数据。
+
+| 跨站点任务看板 | 执行步骤与回复 |
+| --- | --- |
+| ![按状态筛选任务，查看待回复和未读标记](./assets/board-list.png) | ![查看本轮执行步骤，并在原任务下补充浏览器版本](./assets/board-detail.png) |
+
+<details>
+<summary>查看 Markdown 回复和智能体选择器</summary>
+
+| Markdown 表格与清单 | 选择接收回复的智能体 |
+| --- | --- |
+| ![用表格对比修复前后的结果，用清单跟进测试](./assets/board-markdown.png) | ![候选列表展示图片头像、Emoji 和名称首字](./assets/agent-picker.png) |
+
+</details>
+
+<details>
+<summary>查看任务创建、站点配置和侧边栏设置</summary>
+
+![核对草稿、选择智能体并确认附件](./assets/ui-preview.png)
+
+![查看内置捕获规则和站点配置编辑器](./assets/site-profiles-preview.png)
+
+![在示例问题列表旁调整侧边栏显示方式](./assets/sidebar-preview.png)
+
+</details>
 
 ## 创建任务与 AI 任务看板
 
