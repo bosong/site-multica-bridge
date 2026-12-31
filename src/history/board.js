@@ -1,5 +1,5 @@
 import {loadSubmittedStatuses} from '../multica/tasks.js';
-import {loadRuns, loadComments, plainMessage, pickRun, runState} from '../multica/feedback.js';
+import {loadRuns, loadComments, pickRun, runState} from '../multica/feedback.js';
 
 export function summarize(data = {}, seen = 0) {
   const run = pickRun(data.runs || []), state = runState(run);
@@ -17,17 +17,7 @@ export function summarize(data = {}, seen = 0) {
   return {run,state,status,bucket,active,comments,question,agent,stamp,unread:stamp > seen};
 }
 
-export function mergeSteps(previous, rows) {
-  const steps = [...(previous?.steps || [])];
-  let since = previous?.since ?? -1;
-  for (const row of [...rows].sort((a,b)=>a.seq-b.seq)) {
-    if (row.seq <= since) continue;
-    since = row.seq;
-    const text = plainMessage(row);
-    if (text) steps.push({seq:since,text,time:row.created_at,tool:row.type === 'tool_use'});
-  }
-  return {steps,since};
-}
+export {mergeSteps} from '../multica/steps.js';
 
 // 只从本地提交记录发起读取。轮次和评论失败时仍允许查看原任务。
 export function refreshItems(items, config, api, current, report, detail = false) {

@@ -90,3 +90,13 @@ test('隐藏推理、系统消息、工具结果、未知消息和伪装的工�
     { type: 'tool_use', tool: 'Bash --secret private' }, null
   ]) assert.equal(plainMessage(msg), '');
 });
+
+test('任务动态兼容数组和分页响应，拒绝跨任务与跨工作区记录，跳过已删除评论',async()=>{
+  const {loadTimeline}=require('../src/multica/feedback.js');
+  const path='/api/issues/a%2Fb/timeline';
+  const event={id:'a',type:'activity',action:'created',issue_id:'a/b',workspace_id:'w'};
+  for (const data of [[event,{type:'comment',id:'hidden',deleted_at:'2026-01-01'}],{entries:[event]}])
+    assert.deepEqual(await loadTimeline(endpoint(path,data),'a/b','w'),[event]);
+  for (const data of [[{...event,workspace_id:'other'}],[{...event,issue_id:'other'}],null])
+    await assert.rejects(loadTimeline(endpoint(path,data),'a/b','w'));
+});

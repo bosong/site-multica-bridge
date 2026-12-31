@@ -1,7 +1,7 @@
 /** Generate inert README preview pages from the current userscript's real markup.
  * node scripts/render_readme_previews.mjs /tmp/site-multica-readme-previews
  * Capture CSS viewports: task 1440×1100, profiles 1440×1320, sidebar 1520×1052 in Ego Lite.
- * Board and detail: 520×920. Markdown and agent picker: 520×1000.
+ * Board: 520×920. Detail, expanded steps and activity: 520×1040. Markdown and agent picker: 520×1000.
  * All page content is synthetic. No userscript runtime or network API is started.
  */
 import {build} from 'esbuild';

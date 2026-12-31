@@ -80,3 +80,12 @@ export function plainMessage(message) {
     .replace(/\s+/g, ' ').trim();
   return text.length > 240 ? text.slice(0, 239).replace(/[\uD800-\uDBFF]$/, '') + '…' : text;
 }
+
+export async function loadTimeline(api,issueId,workspace) {
+  const {status,data}=await api('GET','/api/issues/'+pathId(issueId)+'/timeline');
+  const rows=Array.isArray(data)?data:data?.entries;
+  if (status!==200 || !Array.isArray(rows) || !rows.every(row=>issueRow(issueId)(row) &&
+    (!row.workspace_id || row.workspace_id===workspace))) throw Error('任务动态不可用');
+  return rows.filter(r=>!r.deleted_at && !r.quick_action_id && !r.hidden &&
+    (r.type==='activity' || r.type==='comment'));
+}

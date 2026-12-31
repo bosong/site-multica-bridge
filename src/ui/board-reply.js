@@ -3,6 +3,14 @@ import {node,button} from './board-view.js';
 import {postReply} from '../multica/replies.js';
 import {selectedVisibleText} from '../capture/drafts.js';
 
+export function screenshotHint(platform,t) {
+  if (/CrOS/i.test(platform)) return t('按 Ctrl + Shift + 显示窗口 框选截图，再按 Ctrl + V 粘贴。','Press Ctrl + Shift + Show windows, select an area, then paste with Ctrl + V.');
+  if (/Windows|Win32|Win64/i.test(platform)) return t('按 Win + Shift + S 框选截图，再按 Ctrl + V 粘贴。','Press Win + Shift + S, select an area, then paste with Ctrl + V.');
+  if (/Mac/i.test(platform) && !/iPhone|iPad|Mobile/.test(platform)) return t('按 ⌃⇧⌘4 框选截图，再按 ⌘V 粘贴。','Press ⌃⇧⌘4, select an area, then paste with ⌘V.');
+  if (/Linux/i.test(platform) && !/Android/i.test(platform)) return t('按 PrtSc 截图并复制到剪贴板，再按 Ctrl + V 粘贴。','Use PrtSc, copy the screenshot and paste with Ctrl + V.');
+  return t('使用系统截图，复制后粘贴到回复框，或从附件选择图片。','Use your system screenshot tool. Paste the image here or attach the file.');
+}
+
 export function createReplyBox(ctx) {
   const {$,t,root,agentName}=ctx;
   const container=$('board-reply');
@@ -13,7 +21,8 @@ export function createReplyBox(ctx) {
   }
   function target(comment,name) {
     if (!active || active.busy) return;
-    active.parent={id:comment.id,name,agentId:comment.author_type==='agent'?comment.author_id:''};
+    active.parent={id:comment.id,name,memberId:comment.author_type==='member'?comment.author_id:'',
+      agentId:comment.author_type==='agent'?comment.author_id:''};
     update();input.focus();
   }
   function show(item,data,config,english) {
@@ -31,6 +40,13 @@ export function createReplyBox(ctx) {
     const chips=node('div','board-files'),actions=node('div','board-line');
     const fileInput=node('input');fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;
     const attach=button(t('＋ 附件','＋ File'),()=>fileInput.click());
+    const platform=[globalThis.navigator?.platform,globalThis.navigator?.userAgent].join(' ');
+    const hint=screenshotHint(platform,t);
+    const screenshot=button(t('截图','Screenshot'),()=>{
+      tip.hidden=!tip.hidden;box.focus();
+    });
+    const tip=node('div','board-note',hint);tip.hidden=true;
+    screenshot.title=hint;
     const quote=node('select','board-quote');
     const send=button(t('发送回复','Reply'),()=>submit(false),'board-send');
     const steer=button(t('补充到本轮','Add to run'),()=>submit(true),'board-steer');
@@ -80,10 +96,16 @@ export function createReplyBox(ctx) {
     }
     fileInput.onchange=()=>{addFiles(fileInput.files);fileInput.value='';};
     box.onpaste=e=>{
-      if (e.clipboardData?.files.length) {e.preventDefault();addFiles(e.clipboardData.files);}
+      const data=e.clipboardData;
+      const files=data?.files?.length ? [...data.files] : Array.from(data?.items || [])
+        .filter(item=>item.kind==='file' && item.type?.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
+      if (!files.length || draft.busy) return;
+      e.preventDefault();
+      tip.hidden=true;
+      addFiles(files);
     };
-    actions.append(attach,quote,recipient,steer,send);
-    container.replaceChildren(notice,chips,box,fileInput,actions);
+    actions.append(attach,screenshot,quote,recipient,steer,send);
+    container.replaceChildren(notice,tip,chips,box,fileInput,actions);
     const syncRecipient=bindAgentPicker(recipient);
     function destination() {
       const {issue,run,state}=draft.data;
@@ -126,12 +148,25 @@ export function createReplyBox(ctx) {
       const {agentId,runId}=target;
       const enabled=draft.data.kind==='ready' && !!draft.data.issue?.id && !!config;
       updateRecipient(target,enabled);
-      notice.textContent=draft.notice;notice.hidden=!draft.notice;
+      notice.textContent=typeof draft.notice==='function'?draft.notice():draft.notice;
+      notice.hidden=!notice.textContent;
       chips.replaceChildren();
-      if (draft.parent) chips.append(button(t('回复 ','Reply to ')+draft.parent.name+' ×',()=>{draft.parent=null;redraw();}));
-      for (const file of draft.files) chips.append(button(file.name+' ×',()=>{draft.files=draft.files.filter(f=>f!==file);redraw();}));
+      if (draft.parent) {
+        const {memberId,name}=draft.parent;
+        const nickname=memberId && ctx.member?.({author_id:memberId}).name;
+        chips.append(button(t('回复 ','Reply to ')+(nickname || name)+' ×',()=>{draft.parent=null;redraw();}));
+      }
+      for (const file of draft.files) {
+        const group=node('span','board-file');
+        const open=button(file.name,()=>ctx.openAttachmentPreview(file),'board-file-preview');
+        const remove=button('×',()=>{draft.files=draft.files.filter(f=>f!==file);redraw();},'board-file-remove');
+        open.title=t('预览附件','Preview attachment');
+        remove.setAttribute('aria-label',t('移除 ','Remove ')+file.name);
+        open.disabled=!!draft.busy || !ctx.openAttachmentPreview;remove.disabled=!!draft.busy;
+        group.append(open,remove);chips.append(group);
+      }
       chips.hidden=!chips.childElementCount;
-      for (const el of [attach,quote,box,...chips.children]) el.disabled=!!draft.busy;
+      for (const el of [attach,screenshot,quote,box,...chips.children]) el.disabled=!!draft.busy;
       steer.hidden=!runId || !agentId || !!draft.parent || !!draft.files.length || draft.data.run?.can_supplement===false;
       send.disabled=steer.disabled=!!draft.busy || !enabled || !draft.text.trim();
     }
@@ -155,12 +190,17 @@ export function createReplyBox(ctx) {
         const result=await postReply(ctx.request(config),issueId,options);
         draft.text='';draft.parent=null;draft.recipientId='';draft.files=[];draft.uncertain=false;
         const posted=result.steered?t('已提交本轮补充','Supplement submitted'):t('回复已发布','Reply posted');
-        const by=result.comment?.author_type==='member'?t('人工成员','Member'):result.comment?.author_type==='agent'?t('智能体','Agent'):'';
-        draft.notice=[result.warning || posted,by].filter(Boolean).join(' · ');
+        const {author_type,author_id,author_name}=result.comment;
+        const message=result.warning || posted;
+        draft.notice=()=>{
+          const by=author_type==='member'?ctx.member?.({author_id,author_name}).name:
+            author_type==='agent'?t('智能体','Agent'):'';
+          return [message,by].filter(Boolean).join(' · ');
+        };
         if (active===draft) {
           input.value='';
           const area=$('board-timeline');area.scrollTop=area.scrollHeight;
-          ctx.reload();
+          ctx.reload(author_type);
         }
       } catch (error) {
         draft.uncertain ||= !!error.uncertain;

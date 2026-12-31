@@ -4,7 +4,7 @@
 
 Capture an issue from BugDone, Umeng APM, GitHub Issues, or any HTTPS page. Assign it to a Multica agent, follow the run, and reply from the same browser tab.
 
-**[Install v3.1.6](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
+**[Install v3.1.7](https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js)** · [Quick start](#install-and-connect) · [Changelog](./CHANGELOG.md)
 
 ## Install and connect
 
@@ -69,10 +69,14 @@ The board groups submissions across sites. Open a card to see what the agent tri
 
 | AI tasks across sites | Run details and replies |
 | --- | --- |
-| ![Four submissions with status filters and an unread question](./assets/board-list-en.png) | ![Public steps and a reply drafted on the original issue](./assets/board-detail-en.png) |
+| ![Four submissions with status filters and an unread question](./assets/board-list-en.png) | ![Run status, member avatars, and your own reply](./assets/board-detail-en.png) |
 
 <details>
-<summary>See Markdown replies and the agent menu</summary>
+<summary>See activity, command details, Markdown replies, and the agent menu</summary>
+
+| Task activity and handoff notes | Command input and output |
+| --- | --- |
+| ![Filter the activity log](./assets/board-activity-en.png) | ![Expand a command to inspect its output](./assets/board-steps-en.png) |
 
 | Markdown tables and checklists | Choose a reply recipient |
 | --- | --- |
@@ -105,9 +109,17 @@ Captured and local attachments can be previewed and removed. Images and TXT file
 
 Filter by status and open a card to see the original issue, attachments, agent runs, public steps, and recent replies. The board prioritizes questions, failures, and blocked work. Opening a task marks new agent comments as read. Older discussions are available in Multica. Returning to the list preserves filters and scroll position.
 
+A spinning ring appears beside **Running** in the filter, task card, detail header, and active run. Queued tasks do not animate.
+
 The board refreshes in batches while visible. An active task checks for new steps roughly every three seconds in detail view. Idle details refresh about every 30 seconds. Polling pauses when you leave the board, hide the page, or close the panel.
 
 ### Read and reply to comments
+
+Assignments and status changes appear in the conversation. Choose **Activity** to filter comments and events, including workflow handoff notes when available. Choose **Conversation** to return to your draft.
+
+Expand the elapsed time or **Steps** above an agent reply, then open a step to see its text, command input, or output. Runs without a linked reply appear separately. The server controls access to tool details. Long values are marked when truncated. The script masks common credential patterns. Review logs for sensitive data before sharing.
+
+**Screenshot** shows the system shortcut. Try `⌃⇧⌘4` on macOS, `Win + Shift + S` on Windows, `Ctrl + Shift + Show windows` on ChromeOS, or `PrtSc` on Linux. Copy the capture, then paste in the reply box with `⌘V` or `Ctrl + V`. Select the filename to preview it or × to remove it. Upload starts when you send your reply.
 
 Task details render Markdown in agent and member replies, including headings, emphasis, lists, checklists, quotes, tables, links, inline code, and code blocks. Wide tables and long code scroll horizontally. Raw HTML stays visible as text. External images appear as links. [Preview Markdown replies](./assets/board-markdown-en.png)
 
@@ -119,7 +131,9 @@ Reply on the same issue, attach a file, paste a screenshot, or quote a page link
 
 Agent menus show the Multica avatar for each option and the selected agent when creating tasks, setting a default agent, or replying. Cards, runs, and agent comments use the same image or emoji. If an avatar is missing or fails to load, the first letter of the name appears. Opening the panel or switching to task creation, Settings, or the board checks for avatar changes if the cache is at least a minute old. Use the refresh button in the panel header for an immediate update. [Preview the agent menu](./assets/agent-picker-en.png)
 
-With a personal access token, you post as the member who owns the token. The reply menu selects the recipient. The confirmation shows Member or Agent when Multica returns the author type.
+With a personal access token, you post as the member who owns the token. The reply menu selects the recipient. Task details show each member’s name and avatar and mark your replies with **(you)**. The confirmation includes the member’s name when available.
+
+Opening a discussion with member replies loads your profile and the current workspace’s member list. Display information stays in page memory. If a profile is unavailable, the board uses the name on the comment or the first six characters of the member ID.
 
 ## Capture and appearance settings
 

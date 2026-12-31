@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site 接入 Multica
 // @namespace    local.site.multica
-// @version      3.1.6
+// @version      3.1.7
 // @description  多站点信息捕获与 Multica 智能体任务桥接
 // @updateURL    https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
 // @downloadURL  https://raw.githubusercontent.com/bosong/site-multica-bridge/main/site-multica.user.js
@@ -445,44 +445,44 @@ ${token}`) {
     return typeof path === "string" && path.startsWith("/") && path.length <= 500 && !path.includes("//") && path.split("/").slice(1).every((part) => !part || /^:[A-Za-z][A-Za-z0-9]*$/.test(part) || /^[A-Za-z0-9_.*-]+$/.test(part));
   }
   __name(validRoutePattern, "validRoutePattern");
-  function validateSiteProfile(profile) {
-    if (profile && typeof profile === "object" && !Array.isArray(profile))
-      profile = { ...profile, attachments: profile.attachments ?? [], postActions: profile.postActions ?? [] };
+  function validateSiteProfile(profile2) {
+    if (profile2 && typeof profile2 === "object" && !Array.isArray(profile2))
+      profile2 = { ...profile2, attachments: profile2.attachments ?? [], postActions: profile2.postActions ?? [] };
     const fields = /* @__PURE__ */ __name((value, allowed, context) => {
       if (!value || typeof value !== "object" || Array.isArray(value)) throw Error(`${context} 必须是对象`);
       for (const key of Object.keys(value)) if (!allowed.includes(key)) throw Error(`不支持的配置字段：${context}.${key}`);
     }, "fields");
-    fields(profile, ["schemaVersion", "id", "version", "enabled", "allowedOrigins", "pages", "captures", "record", "draft", "dedup", "attachments", "postActions", "metadata", "priority", "adapter", "identity", "links", "presentation", "defaultLabel", "processors", "captureMode"], "profile");
-    if (![1, 2].includes(profile.schemaVersion) || !/^[a-z][a-z0-9-]{1,63}$/.test(profile.id || "") || !Number.isInteger(profile.version) || profile.version < 1 || typeof profile.enabled !== "boolean") throw Error("站点配置版本或标识无效");
-    if (!Array.isArray(profile.allowedOrigins) || !profile.allowedOrigins.length || profile.allowedOrigins.length > 8) throw Error("允许的站点不能为空");
-    for (const origin of profile.allowedOrigins) {
+    fields(profile2, ["schemaVersion", "id", "version", "enabled", "allowedOrigins", "pages", "captures", "record", "draft", "dedup", "attachments", "postActions", "metadata", "priority", "adapter", "identity", "links", "presentation", "defaultLabel", "processors", "captureMode"], "profile");
+    if (![1, 2].includes(profile2.schemaVersion) || !/^[a-z][a-z0-9-]{1,63}$/.test(profile2.id || "") || !Number.isInteger(profile2.version) || profile2.version < 1 || typeof profile2.enabled !== "boolean") throw Error("站点配置版本或标识无效");
+    if (!Array.isArray(profile2.allowedOrigins) || !profile2.allowedOrigins.length || profile2.allowedOrigins.length > 8) throw Error("允许的站点不能为空");
+    for (const origin of profile2.allowedOrigins) {
       const url = new URL(origin);
       if (url.protocol !== "https:" || url.origin !== origin || url.username || url.password) throw Error("允许的站点必须是 HTTPS 根地址");
     }
-    const mode = profile.captureMode ?? "api";
+    const mode = profile2.captureMode ?? "api";
     if (!["api", "text", "blank"].includes(mode)) throw Error("捕获方式无效");
-    if (!Array.isArray(profile.pages) || !profile.pages.length || profile.pages.length > 20) throw Error("页面规则不能为空或超过 20 条");
-    for (const page of profile.pages) {
+    if (!Array.isArray(profile2.pages) || !profile2.pages.length || profile2.pages.length > 20) throw Error("页面规则不能为空或超过 20 条");
+    for (const page of profile2.pages) {
       fields(page, ["kind", "path"], "pages");
       if (!(mode === "api" ? ["list", "detail"] : ["manual", "list", "detail"]).includes(page.kind) || !validRoutePattern(page.path)) throw Error("页面路径规则无效");
     }
     if (mode !== "api") {
-      if (profile.captures !== void 0 && (!Array.isArray(profile.captures) || profile.captures.length) || !Array.isArray(profile.attachments) || profile.attachments.length || !Array.isArray(profile.postActions) || profile.postActions.length || ["adapter", "identity", "record", "dedup", "links", "processors"].some((key) => profile[key] !== void 0))
+      if (profile2.captures !== void 0 && (!Array.isArray(profile2.captures) || profile2.captures.length) || !Array.isArray(profile2.attachments) || profile2.attachments.length || !Array.isArray(profile2.postActions) || profile2.postActions.length || ["adapter", "identity", "record", "dedup", "links", "processors"].some((key) => profile2[key] !== void 0))
         throw Error("文本或空白配置不能包含接口、业务身份、自动附件或源站动作");
       const defaults = mode === "text" ? PAGE_TEXT_TEMPLATE.draft : PAGE_BLANK_TEMPLATE.draft;
-      profile = { ...profile, captures: [], draft: { ...defaults, ...profile.draft } };
-      fields(profile.draft, ["titleTemplate", "descriptionTemplate"], "draft");
-      for (const value of Object.values(profile.draft)) {
+      profile2 = { ...profile2, captures: [], draft: { ...defaults, ...profile2.draft } };
+      fields(profile2.draft, ["titleTemplate", "descriptionTemplate"], "draft");
+      for (const value of Object.values(profile2.draft)) {
         if (typeof value !== "string" || value.length > 1e4 || [...value.matchAll(/{{([^}]*)}}/g)].some((m2) => !["pageTitle", "pageUrl", "selectedText"].includes(m2[1])) || /[{}]/.test(value.replace(/{{(?:pageTitle|pageUrl|selectedText)}}/g, ""))) throw Error("文本模板字段或格式无效");
       }
-      validateProfileExtensions(profile, fields);
-      return profile;
+      validateProfileExtensions(profile2, fields);
+      return profile2;
     }
-    if (!Array.isArray(profile.captures) || !profile.captures.length || profile.captures.length > 20) throw Error("网络捕获规则不能为空或超过 20 条");
-    for (const rule of profile.captures) {
+    if (!Array.isArray(profile2.captures) || !profile2.captures.length || profile2.captures.length > 20) throw Error("网络捕获规则不能为空或超过 20 条");
+    for (const rule of profile2.captures) {
       fields(rule, ["id", "method", "origin", "path", "maxResponseBytes", "requestKeys", "success", "variants", "requestOnPage"], "captures");
-      if (!/^[a-z][a-z0-9-]{1,63}$/.test(rule.id || "") || !["GET", "POST"].includes(rule.method) || !profile.allowedOrigins.includes(rule.origin) || !validRoutePattern(rule.path) || !Number.isInteger(rule.maxResponseBytes) || rule.maxResponseBytes < 1 || rule.maxResponseBytes > 4e6) throw Error("捕获规则超出允许的站点或范围");
-      if (rule.requestOnPage !== void 0 && (typeof rule.requestOnPage !== "boolean" || rule.requestOnPage && (rule.method !== "GET" || !profile.pages.some((page) => page.path === rule.path)))) throw Error("主动请求仅支持已声明页面的 GET 接口");
+      if (!/^[a-z][a-z0-9-]{1,63}$/.test(rule.id || "") || !["GET", "POST"].includes(rule.method) || !profile2.allowedOrigins.includes(rule.origin) || !validRoutePattern(rule.path) || !Number.isInteger(rule.maxResponseBytes) || rule.maxResponseBytes < 1 || rule.maxResponseBytes > 4e6) throw Error("捕获规则超出允许的站点或范围");
+      if (rule.requestOnPage !== void 0 && (typeof rule.requestOnPage !== "boolean" || rule.requestOnPage && (rule.method !== "GET" || !profile2.pages.some((page) => page.path === rule.path)))) throw Error("主动请求仅支持已声明页面的 GET 接口");
       if (rule.requestKeys && (!Array.isArray(rule.requestKeys) || rule.requestKeys.length > 8 || rule.requestKeys.some((key) => !/^[A-Za-z][A-Za-z\d_]*$/.test(key)))) throw Error("请求身份字段无效");
       if (rule.success) {
         fields(rule.success, ["path", "equals"], "success");
@@ -494,39 +494,39 @@ ${token}`) {
         if (!["list", "detail"].includes(variant.kind) || !PROFILE_PATH.test(variant.path || "") || !["array", "object"].includes(variant.type) || variant.itemPath && !PROFILE_PATH.test(variant.itemPath)) throw Error("响应变体无效");
       }
     }
-    fields(profile.record, ["scopeId", "recordId", "title", "number", "descriptionHtml", "descriptionText", "sourceUrl", "fields"], "record");
+    fields(profile2.record, ["scopeId", "recordId", "title", "number", "descriptionHtml", "descriptionText", "sourceUrl", "fields"], "record");
     const validPaths = /* @__PURE__ */ __name((value) => typeof value === "string" ? PROFILE_PATH.test(value) : Array.isArray(value) && value.length > 0 && value.length <= 4 && value.every((path) => typeof path === "string" && PROFILE_PATH.test(path)), "validPaths");
-    for (const key of ["scopeId", "recordId", "title"]) if (!validPaths(profile.record[key])) throw Error(`字段路径无效：${key}`);
-    for (const key of ["number", "descriptionHtml", "descriptionText", "sourceUrl"]) if (profile.record[key] && !validPaths(profile.record[key])) throw Error(`字段路径无效：${key}`);
-    if (profile.record.fields) {
-      const extra = profile.record.fields;
+    for (const key of ["scopeId", "recordId", "title"]) if (!validPaths(profile2.record[key])) throw Error(`字段路径无效：${key}`);
+    for (const key of ["number", "descriptionHtml", "descriptionText", "sourceUrl"]) if (profile2.record[key] && !validPaths(profile2.record[key])) throw Error(`字段路径无效：${key}`);
+    if (profile2.record.fields) {
+      const extra = profile2.record.fields;
       if (typeof extra !== "object" || Array.isArray(extra) || Object.keys(extra).length > 20 || Object.entries(extra).some(([name, path]) => !/^[a-z][A-Za-z0-9]{0,39}$/.test(name) || ["siteId", "scopeId", "recordId", "number", "title", "description", "sourceUrl", "shareUrl", "attachmentLinks", "constructor", "prototype"].includes(name) || !validPaths(path)))
         throw Error("扩展字段名称或路径无效，最多 20 个且不能覆盖来源身份");
     }
-    fields(profile.draft, ["titleTemplate", "descriptionTemplate"], "draft");
-    fields(profile.dedup, ["keyTemplate"], "dedup");
-    if (typeof profile.draft.titleTemplate !== "string" || typeof profile.dedup.keyTemplate !== "string" || profile.draft.titleTemplate.length > 500 || profile.dedup.keyTemplate.length > 500 || !Array.isArray(profile.attachments) || !Array.isArray(profile.postActions)) throw Error("任务草稿或附件配置无效");
+    fields(profile2.draft, ["titleTemplate", "descriptionTemplate"], "draft");
+    fields(profile2.dedup, ["keyTemplate"], "dedup");
+    if (typeof profile2.draft.titleTemplate !== "string" || typeof profile2.dedup.keyTemplate !== "string" || profile2.draft.titleTemplate.length > 500 || profile2.dedup.keyTemplate.length > 500 || !Array.isArray(profile2.attachments) || !Array.isArray(profile2.postActions)) throw Error("任务草稿或附件配置无效");
     const allowedTemplateKeys = /* @__PURE__ */ new Set(["siteId", "scopeId", "recordId", "number", "title"]);
-    for (const template of [profile.draft.titleTemplate, profile.dedup.keyTemplate]) {
+    for (const template of [profile2.draft.titleTemplate, profile2.dedup.keyTemplate]) {
       for (const placeholder of template.matchAll(/{{([^}]*)}}/g))
         if (!allowedTemplateKeys.has(placeholder[1])) throw Error(`不支持的模板字段：${placeholder[1]}`);
     }
-    if (!profile.dedup.keyTemplate.includes("{{scopeId}}") || !profile.dedup.keyTemplate.includes("{{recordId}}"))
+    if (!profile2.dedup.keyTemplate.includes("{{scopeId}}") || !profile2.dedup.keyTemplate.includes("{{recordId}}"))
       throw Error("来源键必须包含 scopeId 和 recordId");
-    if (profile.attachments.length > 8 || profile.postActions.length > 2) throw Error("附件规则最多 8 条，动作最多 2 条");
-    for (const [name, rules, key] of [["captures", profile.captures, "id"], ["attachments", profile.attachments, "id"], ["postActions", profile.postActions, "adapter"]]) {
+    if (profile2.attachments.length > 8 || profile2.postActions.length > 2) throw Error("附件规则最多 8 条，动作最多 2 条");
+    for (const [name, rules, key] of [["captures", profile2.captures, "id"], ["attachments", profile2.attachments, "id"], ["postActions", profile2.postActions, "adapter"]]) {
       if (new Set(rules.map((rule) => rule?.[key])).size !== rules.length) throw Error(`${name} 中的规则标识重复`);
     }
-    validateProfileExtensions(profile, fields);
-    for (const rule of profile.attachments) {
+    validateProfileExtensions(profile2, fields);
+    for (const rule of profile2.attachments) {
       fields(rule, ["id", "kind", "path", "filenameTemplate", "maxChars", "items", "allowedOrigins", "transform"], "attachments");
       if (!/^[a-z][a-z0-9-]{1,63}$/.test(rule.id || "") || !["text", "image-url"].includes(rule.kind) || !PROFILE_PATH.test(rule.path || "") || typeof rule.filenameTemplate !== "string" || !rule.filenameTemplate || rule.filenameTemplate.length > 180 || /[\\/\r\n]/.test(rule.filenameTemplate) || (rule.kind === "text" ? !Number.isInteger(rule.maxChars) || rule.maxChars < 1 || rule.maxChars > 2e5 : rule.maxChars !== void 0) || [...rule.filenameTemplate.matchAll(/{{([^}]*)}}/g)].some((match) => !allowedTemplateKeys.has(match[1])) || /[{}]/.test(rule.filenameTemplate.replace(/{{[A-Za-z][A-Za-z\d]*}}/g, "")))
         throw Error(`附件规则无效：${rule.id || "未命名"}`);
     }
-    return profile;
+    return profile2;
   }
   __name(validateSiteProfile, "validateSiteProfile");
-  function validateProfileExtensions(profile, fields) {
+  function validateProfileExtensions(profile2, fields) {
     const origins = /* @__PURE__ */ __name((list) => {
       if (!Array.isArray(list) || !list.length || list.length > 8 || list.some((value) => {
         const u = locationOf(value);
@@ -536,52 +536,52 @@ ${token}`) {
     const template = /* @__PURE__ */ __name((value, keys) => {
       if (typeof value !== "string" || value.length > 1e4 || [...value.matchAll(/{{([^}]*)}}/g)].some((m2) => !keys.includes(m2[1]))) throw Error("模板字段或长度无效");
     }, "template");
-    if (profile.metadata) {
-      fields(profile.metadata, ["name"], "metadata");
-      if (profile.metadata.name != null && (typeof profile.metadata.name !== "string" || profile.metadata.name.length > 80)) throw Error("站点名称无效");
+    if (profile2.metadata) {
+      fields(profile2.metadata, ["name"], "metadata");
+      if (profile2.metadata.name != null && (typeof profile2.metadata.name !== "string" || profile2.metadata.name.length > 80)) throw Error("站点名称无效");
     }
-    if (profile.priority !== void 0 && (!Number.isInteger(profile.priority) || Math.abs(profile.priority) > 100)) throw Error("站点优先级须为 -100 至 100");
-    if (profile.adapter && !["bugdone", "umeng"].includes(profile.adapter)) throw Error("未知的可信捕获适配器");
-    if (profile.adapter === "bugdone" && (profile.id !== "bugdone" || profile.allowedOrigins.some((x2) => !["https://bugdone.cn", "https://www.bugdone.cn"].includes(x2)))) throw Error("BugDone 适配器仅用于 BugDone");
-    if (profile.adapter === "umeng" && (profile.id !== "umeng-apm-crash" || profile.allowedOrigins.some((x2) => x2 !== "https://apm.umeng.com"))) throw Error("友盟适配器仅用于友盟");
-    if (profile.adapter === "bugdone") {
-      const title = profile.draft.titleTemplate.trim(), mark = "[BugDone:{{recordId}}]";
+    if (profile2.priority !== void 0 && (!Number.isInteger(profile2.priority) || Math.abs(profile2.priority) > 100)) throw Error("站点优先级须为 -100 至 100");
+    if (profile2.adapter && !["bugdone", "umeng"].includes(profile2.adapter)) throw Error("未知的可信捕获适配器");
+    if (profile2.adapter === "bugdone" && (profile2.id !== "bugdone" || profile2.allowedOrigins.some((x2) => !["https://bugdone.cn", "https://www.bugdone.cn"].includes(x2)))) throw Error("BugDone 适配器仅用于 BugDone");
+    if (profile2.adapter === "umeng" && (profile2.id !== "umeng-apm-crash" || profile2.allowedOrigins.some((x2) => x2 !== "https://apm.umeng.com"))) throw Error("友盟适配器仅用于友盟");
+    if (profile2.adapter === "bugdone") {
+      const title = profile2.draft.titleTemplate.trim(), mark = "[BugDone:{{recordId}}]";
       if (!title.startsWith(mark + " ") && !title.endsWith(" " + mark))
         throw Error("BugDone 标题必须在开头或末尾保留兼容查重标记 [BugDone:{{recordId}}]，并用空格分隔");
     }
-    if (profile.defaultLabel) {
-      const x2 = profile.defaultLabel;
+    if (profile2.defaultLabel) {
+      const x2 = profile2.defaultLabel;
       fields(x2, ["mode", "id", "api", "workspace"], "defaultLabel");
       if (!["inherit", "none", "fixed"].includes(x2.mode)) throw Error("标签模式无效");
       if (x2.mode === "fixed" && (!UUID.test(x2.id || "") || !UUID.test(x2.workspace || "") || !locationOf(x2.api) || validateConnection({ api: x2.api, token: "validation" }).api !== x2.api)) throw Error("指定标签必须绑定 API、工作区 UUID 和标签 UUID");
     }
-    if (profile.identity) {
-      fields(profile.identity, ["scopeTemplate", "recordParam", "recordFormat", "sourceTemplate"], "identity");
-      const params = [...new Set(profile.pages.flatMap((page) => [...page.path.matchAll(/:([A-Za-z][A-Za-z0-9]*)/g)].map((m2) => m2[1])))];
-      for (const key of ["scopeTemplate", "sourceTemplate"]) if (profile.identity[key]) template(profile.identity[key], [...params, "scopeId", "recordId"]);
-      if (profile.identity.recordParam && !params.includes(profile.identity.recordParam)) throw Error("身份字段必须来自页面参数");
-      if (profile.identity.recordFormat && !["positive-integer", "hex32"].includes(profile.identity.recordFormat)) throw Error("身份格式无效");
+    if (profile2.identity) {
+      fields(profile2.identity, ["scopeTemplate", "recordParam", "recordFormat", "sourceTemplate"], "identity");
+      const params = [...new Set(profile2.pages.flatMap((page) => [...page.path.matchAll(/:([A-Za-z][A-Za-z0-9]*)/g)].map((m2) => m2[1])))];
+      for (const key of ["scopeTemplate", "sourceTemplate"]) if (profile2.identity[key]) template(profile2.identity[key], [...params, "scopeId", "recordId"]);
+      if (profile2.identity.recordParam && !params.includes(profile2.identity.recordParam)) throw Error("身份字段必须来自页面参数");
+      if (profile2.identity.recordFormat && !["positive-integer", "hex32"].includes(profile2.identity.recordFormat)) throw Error("身份格式无效");
     }
-    if (profile.links) {
-      fields(profile.links, ["shareTemplate"], "links");
-      if (profile.links.shareTemplate != null)
-        template(profile.links.shareTemplate, ["siteId", "scopeId", "recordId", "number"]);
+    if (profile2.links) {
+      fields(profile2.links, ["shareTemplate"], "links");
+      if (profile2.links.shareTemplate != null)
+        template(profile2.links.shareTemplate, ["siteId", "scopeId", "recordId", "number"]);
     }
-    if ((!profile.captureMode || profile.captureMode === "api") && profile.draft.descriptionTemplate !== void 0) template(profile.draft.descriptionTemplate, ["siteId", "scopeId", "recordId", "number", "title", "description", "sourceUrl", "shareUrl", "attachmentLinks", ...Object.keys(profile.record.fields || {})]);
-    if (profile.presentation) {
-      fields(profile.presentation, ["recordLabel", "hideSelectors", "drawerSelectors", "drawerPaddingSelectors"], "presentation");
-      if (profile.presentation.recordLabel && (typeof profile.presentation.recordLabel !== "string" || profile.presentation.recordLabel.length > 80)) throw Error("记录名称无效");
-      for (const key of ["hideSelectors", "drawerSelectors", "drawerPaddingSelectors"]) if (profile.presentation[key] && (!Array.isArray(profile.presentation[key]) || profile.presentation[key].length > 8 || profile.presentation[key].some((x2) => typeof x2 !== "string" || !/^[#.][A-Za-z][A-Za-z0-9_-]{0,80}$/.test(x2)))) throw Error("布局选择器只接受简单 ID 或 class");
+    if ((!profile2.captureMode || profile2.captureMode === "api") && profile2.draft.descriptionTemplate !== void 0) template(profile2.draft.descriptionTemplate, ["siteId", "scopeId", "recordId", "number", "title", "description", "sourceUrl", "shareUrl", "attachmentLinks", ...Object.keys(profile2.record.fields || {})]);
+    if (profile2.presentation) {
+      fields(profile2.presentation, ["recordLabel", "hideSelectors", "drawerSelectors", "drawerPaddingSelectors"], "presentation");
+      if (profile2.presentation.recordLabel && (typeof profile2.presentation.recordLabel !== "string" || profile2.presentation.recordLabel.length > 80)) throw Error("记录名称无效");
+      for (const key of ["hideSelectors", "drawerSelectors", "drawerPaddingSelectors"]) if (profile2.presentation[key] && (!Array.isArray(profile2.presentation[key]) || profile2.presentation[key].length > 8 || profile2.presentation[key].some((x2) => typeof x2 !== "string" || !/^[#.][A-Za-z][A-Za-z0-9_-]{0,80}$/.test(x2)))) throw Error("布局选择器只接受简单 ID 或 class");
     }
-    if (profile.processors) {
-      fields(profile.processors, ["stack"], "processors");
-      if (profile.processors.stack) {
-        const x2 = profile.processors.stack;
+    if (profile2.processors) {
+      fields(profile2.processors, ["stack"], "processors");
+      if (profile2.processors.stack) {
+        const x2 = profile2.processors.stack;
         fields(x2, ["maxStacks", "maxLines", "maxChars"], "processors.stack");
         for (const [key, max] of [["maxStacks", 10], ["maxLines", 200], ["maxChars", 2e4]]) if (!Number.isInteger(x2[key]) || x2[key] < 1 || x2[key] > max) throw Error("堆栈精简参数无效");
       }
     }
-    for (const x2 of profile.attachments) {
+    for (const x2 of profile2.attachments) {
       if (x2.allowedOrigins) origins(x2.allowedOrigins);
       if (x2.items) {
         fields(x2.items, ["url", "name", "filter", "extension"], "attachments.items");
@@ -597,24 +597,24 @@ ${token}`) {
         if (x2.kind !== "image-url" || x2.transform.preset !== "image" || !Number.isInteger(x2.transform.maxDimension) || x2.transform.maxDimension < 100 || x2.transform.maxDimension > 4096 || typeof x2.transform.quality !== "number" || x2.transform.quality < 0.3 || x2.transform.quality > 1) throw Error("压缩参数无效");
       }
     }
-    for (const x2 of profile.postActions) {
+    for (const x2 of profile2.postActions) {
       fields(x2, ["adapter", "enabled"], "postActions");
-      if (x2.adapter !== "bugdone.start-processing" || profile.adapter !== "bugdone" || typeof x2.enabled !== "boolean") throw Error("不支持的源站回写动作");
+      if (x2.adapter !== "bugdone.start-processing" || profile2.adapter !== "bugdone" || typeof x2.enabled !== "boolean") throw Error("不支持的源站回写动作");
     }
   }
   __name(validateProfileExtensions, "validateProfileExtensions");
-  function resolveProfileLabel(profile, config) {
-    const label = profile?.defaultLabel;
+  function resolveProfileLabel(profile2, config) {
+    const label = profile2?.defaultLabel;
     if (!label || label.mode === "inherit") return { value: config.label || "", warning: "" };
     if (label.mode === "none") return { value: "", warning: "" };
     if (label.api !== config.api || label.workspace !== config.workspace) return { value: "", warning: "站点默认标签绑定了其他服务或工作区，请重新选择标签" };
     return { value: label.id, warning: "" };
   }
   __name(resolveProfileLabel, "resolveProfileLabel");
-  async function runProfilePostActions(profile, context, adapters) {
-    if (!profile?.enabled || context.existing || context.siteId !== profile.id || !profile.allowedOrigins.includes(locationOf(context.sourceUrl)?.origin)) return [];
+  async function runProfilePostActions(profile2, context, adapters) {
+    if (!profile2?.enabled || context.existing || context.siteId !== profile2.id || !profile2.allowedOrigins.includes(locationOf(context.sourceUrl)?.origin)) return [];
     const results = [];
-    for (const action of profile.postActions || []) if (action.enabled && typeof adapters[action.adapter] === "function") {
+    for (const action of profile2.postActions || []) if (action.enabled && typeof adapters[action.adapter] === "function") {
       try {
         results.push(await adapters[action.adapter](context));
       } catch (error) {
@@ -624,10 +624,10 @@ ${token}`) {
     return results;
   }
   __name(runProfilePostActions, "runProfilePostActions");
-  function assertProfileIdentityUnchanged(previous, profile) {
+  function assertProfileIdentityUnchanged(previous, profile2) {
     if (!previous) return;
-    const oldAPI = (previous.captureMode || "api") === "api", newAPI = (profile.captureMode || "api") === "api";
-    if (oldAPI !== newAPI || previous.adapter !== profile.adapter || oldAPI && (JSON.stringify(profile.record?.scopeId) !== JSON.stringify(previous.record?.scopeId) || JSON.stringify(profile.record?.recordId) !== JSON.stringify(previous.record?.recordId) || profile.dedup?.keyTemplate !== previous.dedup?.keyTemplate))
+    const oldAPI = (previous.captureMode || "api") === "api", newAPI = (profile2.captureMode || "api") === "api";
+    if (oldAPI !== newAPI || previous.adapter !== profile2.adapter || oldAPI && (JSON.stringify(profile2.record?.scopeId) !== JSON.stringify(previous.record?.scopeId) || JSON.stringify(profile2.record?.recordId) !== JSON.stringify(previous.record?.recordId) || profile2.dedup?.keyTemplate !== previous.dedup?.keyTemplate))
       throw Error("已有配置的来源身份、捕获类别、适配器和查重键不可更改；请新建配置以避免重复任务");
   }
   __name(assertProfileIdentityUnchanged, "assertProfileIdentityUnchanged");
@@ -679,11 +679,11 @@ ${token}`) {
     return `[BugDone] #${b2.BugCode} ${b2.BugTitle} ${marker(b2.BugId)}`;
   }
   __name(bugTaskTitle, "bugTaskTitle");
-  function parseResponse(value, profile = BUGDONE_PROFILE, context = {}) {
-    return extractProfileItems(profile.captures[0], value).filter(
+  function parseResponse(value, profile2 = BUGDONE_PROFILE, context = {}) {
+    return extractProfileItems(profile2.captures[0], value).filter(
       ({ item: b2 }) => b2 && BUGID.test(b2.BugId || "") && typeof b2.BugTitle === "string"
     ).map(({ item: b2, kind }) => {
-      const record = normalizeCapturedRecord(profile, b2, { ...context, kind });
+      const record = normalizeCapturedRecord(profile2, b2, { ...context, kind });
       return {
         BugId: String(record?.recordId || b2.BugId).toLowerCase(),
         BugCode: record?.number ?? b2.BugCode,
@@ -701,7 +701,7 @@ ${token}`) {
         AttachmentCount: b2.AttachmentCount || 0,
         detail: kind === "detail",
         sourceUrl: record?.sourceUrl || "",
-        attachments: [...normalizeProfileAttachments(profile, b2, { siteId: profile.id, scopeId: b2.ProjectId, recordId: b2.BugId, number: b2.BugCode, title: b2.BugTitle }).attachments.map((a) => ({ ...a, image: !!a.remoteImage })), ...(Array.isArray(b2.BugAccessoryList) ? b2.BugAccessoryList : []).filter((a) => a && a.ActiveFlg !== false && a.FullFileUrl && !/^(png|jpe?g|gif|webp|bmp)$/i.test(a.ext || "")).map((a) => ({ url: safeURL(a.FullFileUrl), name: String(a.FileName || a.AccessoryName || a.FileUrl || "附件"), image: /^(png|jpe?g|gif|webp|bmp)$/i.test(a.ext || "") })).filter((a) => a.url)]
+        attachments: [...normalizeProfileAttachments(profile2, b2, { siteId: profile2.id, scopeId: b2.ProjectId, recordId: b2.BugId, number: b2.BugCode, title: b2.BugTitle }).attachments.map((a) => ({ ...a, image: !!a.remoteImage })), ...(Array.isArray(b2.BugAccessoryList) ? b2.BugAccessoryList : []).filter((a) => a && a.ActiveFlg !== false && a.FullFileUrl && !/^(png|jpe?g|gif|webp|bmp)$/i.test(a.ext || "")).map((a) => ({ url: safeURL(a.FullFileUrl), name: String(a.FileName || a.AccessoryName || a.FileUrl || "附件"), image: /^(png|jpe?g|gif|webp|bmp)$/i.test(a.ext || "") })).filter((a) => a.url)]
       };
     });
   }
@@ -781,21 +781,21 @@ ${token}`) {
     return `[Source:${sourceKey}]`;
   }
   __name(sourceMarker, "sourceMarker");
-  function profileShareUrl(profile, values) {
-    if (!profile.links?.shareTemplate) return "";
+  function profileShareUrl(profile2, values) {
+    if (!profile2.links?.shareTemplate) return "";
     try {
-      const link2 = locationOf(renderCaptureTemplate(profile.links.shareTemplate, {
+      const link2 = locationOf(renderCaptureTemplate(profile2.links.shareTemplate, {
         ...values,
         scopeId: values.scopeId ? encodeURIComponent(values.scopeId) : "",
         recordId: values.recordId ? encodeURIComponent(values.recordId) : ""
       }));
-      return link2?.protocol === "https:" && profile.allowedOrigins.includes(link2.origin) ? link2.href : "";
+      return link2?.protocol === "https:" && profile2.allowedOrigins.includes(link2.origin) ? link2.href : "";
     } catch {
       return "";
     }
   }
   __name(profileShareUrl, "profileShareUrl");
-  function buildCapturedDraft(record, profile, language = "zh") {
+  function buildCapturedDraft(record, profile2, language = "zh") {
     const english = language === "en";
     const values = {
       siteId: record.siteId,
@@ -804,21 +804,21 @@ ${token}`) {
       number: record.number,
       title: record.title
     };
-    const titleTemplate = values.number === void 0 || values.number === null || values.number === "" ? profile.draft.titleTemplate.replace(/#\s*{{number}}\s*/g, "") : profile.draft.titleTemplate;
+    const titleTemplate = values.number === void 0 || values.number === null || values.number === "" ? profile2.draft.titleTemplate.replace(/#\s*{{number}}\s*/g, "") : profile2.draft.titleTemplate;
     const title = renderCaptureTemplate(titleTemplate, values, ["number"]);
-    const sourceKey = renderCaptureTemplate(profile.dedup.keyTemplate, {
+    const sourceKey = renderCaptureTemplate(profile2.dedup.keyTemplate, {
       ...values,
       scopeId: encodeURIComponent(record.scopeId),
       recordId: encodeURIComponent(record.recordId)
     });
     const source = locationOf(record.sourceUrl);
-    const sourceUrl = source && profile.allowedOrigins.includes(source.origin) && source.protocol === "https:" ? source.href : "";
+    const sourceUrl = source && profile2.allowedOrigins.includes(source.origin) && source.protocol === "https:" ? source.href : "";
     const blocks = (record.descriptionBlocks || []).filter((block) => typeof block?.text === "string" && block.text.trim()).map((block) => `${block.heading || (english ? "Content" : "内容")}${english ? ":" : "："}
 ${block.text.trim()}`);
     const detailText = record.descriptionText || captureHtmlText(record.descriptionHtml);
-    const shareUrl = profileShareUrl(profile, values);
+    const shareUrl = profileShareUrl(profile2, values);
     const attachmentLinks = (record.attachments || []).filter((item) => safeURL(item.url)).map((item) => `${item.remoteImage || item.image ? "!" : ""}[${String(item.name).replace(/[\[\]\\\r\n]/g, "_")}](${item.url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`).join("\n");
-    const customDescription = profile.draft.descriptionTemplate?.replace(/{{([A-Za-z][A-Za-z\d]*)}}/g, (_2, key) => String({ ...record.fields, ...values, description: detailText, sourceUrl, shareUrl, attachmentLinks }[key] ?? ""));
+    const customDescription = profile2.draft.descriptionTemplate?.replace(/{{([A-Za-z][A-Za-z\d]*)}}/g, (_2, key) => String({ ...record.fields, ...values, description: detailText, sourceUrl, shareUrl, attachmentLinks }[key] ?? ""));
     const description = [
       sourceMarker(sourceKey),
       customDescription ?? (sourceUrl ? `${english ? "Source: " : "来源："}${sourceUrl}` : ""),
@@ -841,20 +841,20 @@ ${detailText}` : "",
     };
   }
   __name(buildCapturedDraft, "buildCapturedDraft");
-  function manualFingerprint(url, text) {
+  function manualFingerprint(url, text2) {
     let hash = 2166136261;
     for (const char of `${url}
-${text}`) {
+${text2}`) {
       hash ^= char.charCodeAt(0);
       hash = Math.imul(hash, 16777619);
     }
     return (hash >>> 0).toString(16).padStart(8, "0");
   }
   __name(manualFingerprint, "manualFingerprint");
-  function buildManualDraft({ title, text, url, language = "zh" }) {
+  function buildManualDraft({ title, text: text2, url, language = "zh" }) {
     const source = locationOf(url);
     if (source?.protocol !== "https:" || !source.hostname) throw Error("手动捕获仅支持 HTTPS 网页");
-    const selected = String(text || "").trim();
+    const selected = String(text2 || "").trim();
     if (!selected) throw Error("请先在网页选中要提交的可见内容");
     if (selected.length > 2e5) throw Error("选中内容过长，请缩小范围后重试");
     return {
@@ -873,15 +873,15 @@ ${selected}`,
     };
   }
   __name(buildManualDraft, "buildManualDraft");
-  function buildPageCaptureDraft(profile, { title, url, text = "" }) {
-    if (!["text", "blank"].includes(profile?.captureMode) || !matchProfilePage(profile, url)) throw Error("当前页面不匹配文本或空白站点配置");
-    const selected = String(text).trim();
+  function buildPageCaptureDraft(profile2, { title, url, text: text2 = "" }) {
+    if (!["text", "blank"].includes(profile2?.captureMode) || !matchProfilePage(profile2, url)) throw Error("当前页面不匹配文本或空白站点配置");
+    const selected = String(text2).trim();
     if (selected.length > 2e5) throw Error("选中内容过长，请缩小范围后重试");
     const values = { pageTitle: String(title || ""), pageUrl: new URL(url).href, selectedText: selected };
-    const defaults = profile.captureMode === "text" ? PAGE_TEXT_TEMPLATE.draft : PAGE_BLANK_TEMPLATE.draft;
+    const defaults = profile2.captureMode === "text" ? PAGE_TEXT_TEMPLATE.draft : PAGE_BLANK_TEMPLATE.draft;
     const render = /* @__PURE__ */ __name((template) => template.replace(/{{(pageTitle|pageUrl|selectedText)}}/g, (_2, key) => values[key]), "render");
-    const draftTitle = render(profile.draft?.titleTemplate ?? defaults.titleTemplate).slice(0, 180);
-    const description = render(profile.draft?.descriptionTemplate ?? defaults.descriptionTemplate);
+    const draftTitle = render(profile2.draft?.titleTemplate ?? defaults.titleTemplate).slice(0, 180);
+    const description = render(profile2.draft?.descriptionTemplate ?? defaults.descriptionTemplate);
     if (description.length > 2e5) throw Error("模板生成内容过长，请缩小选区或模板");
     return {
       siteId: "manual",
@@ -894,14 +894,14 @@ ${selected}`,
       fingerprint: manualFingerprint(values.pageUrl, selected || description),
       attachments: [],
       draftId: crypto.randomUUID(),
-      captureProfile: structuredClone(profile)
+      captureProfile: structuredClone(profile2)
     };
   }
   __name(buildPageCaptureDraft, "buildPageCaptureDraft");
-  function manualDraftContext(draft, profile, url) {
+  function manualDraftContext(draft, profile2, url) {
     if (draft?.siteId === "manual" && draft.captureProfile && draft.sourceUrl)
       return { url: draft.sourceUrl, profile: draft.captureProfile };
-    return { url, profile: profile?.captureMode && profile.captureMode !== "api" ? profile : null };
+    return { url, profile: profile2?.captureMode && profile2.captureMode !== "api" ? profile2 : null };
   }
   __name(manualDraftContext, "manualDraftContext");
   function buildTypedManualDraft({ title, description, url, previous, sourceDraft }) {
@@ -935,10 +935,10 @@ ${selected}`,
     return draft?.siteId !== "manual";
   }
   __name(needsCapturedDetail, "needsCapturedDetail");
-  function snapshotTaskDraft(draft, profile = null, bug = null) {
+  function snapshotTaskDraft(draft, profile2 = null, bug = null) {
     return {
       ...structuredClone(draft),
-      profile: profile ? structuredClone(profile) : null,
+      profile: profile2 ? structuredClone(profile2) : null,
       legacyBug: bug ? structuredClone(bug) : null
     };
   }
@@ -949,9 +949,9 @@ ${selected}`,
   __name(chooseCapturedRecord, "chooseCapturedRecord");
 
   // src/capture/records.js
-  function normalizeProfileAttachments(profile, raw, values) {
+  function normalizeProfileAttachments(profile2, raw, values) {
     const attachments = [], attachmentWarnings = [];
-    for (const rule of profile.attachments || []) {
+    for (const rule of profile2.attachments || []) {
       const content = profileValue(raw, rule.path);
       const items = rule.items ? Array.isArray(content) ? content.slice(0, 100) : [] : [content];
       for (const item of items) {
@@ -968,12 +968,12 @@ ${selected}`,
             }
             attachments.push({ name, content: value, mimeType: "text/plain" });
           } else {
-            const image = locationOf(value), allowedOrigins = rule.allowedOrigins || profile.allowedOrigins;
+            const image = locationOf(value), allowedOrigins = rule.allowedOrigins || profile2.allowedOrigins;
             if (value.length > 2048 || image?.protocol !== "https:" || !allowedOrigins.includes(image.origin) || image.username || image.password || image.hash) {
               attachmentWarnings.push(`${rule.id} 图片地址不属于配置允许的 HTTPS 站点`);
               continue;
             }
-            attachments.push({ name, url: image.href, remoteImage: true, allowedOrigins: [...allowedOrigins], sourceSite: profile.id, transform: rule.transform });
+            attachments.push({ name, url: image.href, remoteImage: true, allowedOrigins: [...allowedOrigins], sourceSite: profile2.id, transform: rule.transform });
           }
         } catch {
           attachmentWarnings.push(`${rule.id} 文件名缺少模板字段`);
@@ -983,15 +983,15 @@ ${selected}`,
     return { attachments, attachmentWarnings };
   }
   __name(normalizeProfileAttachments, "normalizeProfileAttachments");
-  function normalizeCapturedRecord(profile, raw, context = {}) {
-    const field = /* @__PURE__ */ __name((name) => profileValue(raw, profile.record[name]), "field");
+  function normalizeCapturedRecord(profile2, raw, context = {}) {
+    const field = /* @__PURE__ */ __name((name) => profileValue(raw, profile2.record[name]), "field");
     let scopeId = field("scopeId"), recordId = field("recordId");
     const title = field("title");
-    if (profile.adapter === "bugdone") {
+    if (profile2.adapter === "bugdone") {
       if (!scopeId) {
         const page = locationOf(context.sourceUrl);
-        if (page && profile.allowedOrigins.includes(page.origin) && matchProfilePage(profile, page.href)) {
-          const candidate = profileRouteParams(profile, page.href)?.projectId || page.pathname.match(/^\/cn\/bugManagement_([a-f\d]{32})\/?$/i)?.[1];
+        if (page && profile2.allowedOrigins.includes(page.origin) && matchProfilePage(profile2, page.href)) {
+          const candidate = profileRouteParams(profile2, page.href)?.projectId || page.pathname.match(/^\/cn\/bugManagement_([a-f\d]{32})\/?$/i)?.[1];
           if (BUGID.test(candidate || "")) scopeId = candidate;
         }
       }
@@ -1000,18 +1000,18 @@ ${selected}`,
     }
     if (!scopeId || !recordId || typeof title !== "string" || !title.trim()) return null;
     const values = {
-      siteId: profile.id,
+      siteId: profile2.id,
       scopeId: String(scopeId),
       recordId: String(recordId),
       number: field("number") ?? "",
       title
     };
-    const { attachments, attachmentWarnings } = normalizeProfileAttachments(profile, raw, values);
+    const { attachments, attachmentWarnings } = normalizeProfileAttachments(profile2, raw, values);
     if (typeof field("descriptionText") === "string" && field("descriptionText").length > 2e4) attachmentWarnings.push("正文超过 20000 字符，任务中仅包含前 20000 字符；请打开来源查看完整正文");
     const source = locationOf(field("sourceUrl"));
-    const sourceUrl = source && profile.allowedOrigins.includes(source.origin) && !source.username && !source.password && matchProfilePage(profile, source.href)?.kind === "detail" ? source.href : context.sourceUrl || "";
+    const sourceUrl = source && profile2.allowedOrigins.includes(source.origin) && !source.username && !source.password && matchProfilePage(profile2, source.href)?.kind === "detail" ? source.href : context.sourceUrl || "";
     return {
-      siteId: profile.id,
+      siteId: profile2.id,
       scopeId: String(scopeId),
       recordId: String(recordId),
       pageKind: context.kind || "list",
@@ -1021,7 +1021,7 @@ ${selected}`,
       number: field("number") ?? "",
       descriptionHtml: field("descriptionHtml") || "",
       descriptionText: typeof field("descriptionText") === "string" ? field("descriptionText").slice(0, 2e4) : "",
-      fields: Object.fromEntries(Object.entries(profile.record.fields || {}).map(([name, path]) => {
+      fields: Object.fromEntries(Object.entries(profile2.record.fields || {}).map(([name, path]) => {
         const value = profileValue(raw, path);
         return [name, ["string", "number", "boolean"].includes(typeof value) ? String(value).slice(0, 2e4) : ""];
       })),
@@ -1050,11 +1050,11 @@ ${selected}`,
     return merged;
   }
   __name(mergeCapturedRecord, "mergeCapturedRecord");
-  function collectStandardRecords(profile, entries2, store, sourceUrl) {
+  function collectStandardRecords(profile2, entries2, store, sourceUrl) {
     let count = 0;
     for (const { kind, item } of entries2) {
-      if (!profileIdentityMatches(profile, item, sourceUrl)) continue;
-      const record = normalizeCapturedRecord(profile, item, { kind, sourceUrl });
+      if (!profileIdentityMatches(profile2, item, sourceUrl)) continue;
+      const record = normalizeCapturedRecord(profile2, item, { kind, sourceUrl });
       if (!record) continue;
       const key = recordKey(record);
       store.set(key, mergeCapturedRecord(store.get(key), record));
@@ -1078,16 +1078,16 @@ ${selected}`,
     }
   }
   __name(siteModeForUrl, "siteModeForUrl");
-  function entryShouldShow(mode, profile) {
-    return mode === "all" || mode !== "shortcut" && !!profile?.enabled;
+  function entryShouldShow(mode, profile2) {
+    return mode === "all" || mode !== "shortcut" && !!profile2?.enabled;
   }
   __name(entryShouldShow, "entryShouldShow");
   function selectSiteProfile(profiles, url) {
     return profiles.filter((p) => matchProfilePage(p, url)).sort((a, b2) => (b2.priority || 0) - (a.priority || 0) || a.id.localeCompare(b2.id))[0] || null;
   }
   __name(selectSiteProfile, "selectSiteProfile");
-  function profileRouteParams(profile, url) {
-    const page = matchProfilePage(profile, url), parsed = locationOf(url);
+  function profileRouteParams(profile2, url) {
+    const page = matchProfilePage(profile2, url), parsed = locationOf(url);
     if (!page || !parsed) return null;
     const parts = parsed.pathname.replace(/\/$/, "").split("/"), params = {};
     page.path.replace(/\/$/, "").split("/").forEach((part, i) => {
@@ -1096,19 +1096,19 @@ ${selected}`,
     return params;
   }
   __name(profileRouteParams, "profileRouteParams");
-  function profileIdentityMatches(profile, raw, url) {
-    const identity = profile.identity;
+  function profileIdentityMatches(profile2, raw, url) {
+    const identity = profile2.identity;
     if (!identity) return true;
-    const params = profileRouteParams(profile, url);
+    const params = profileRouteParams(profile2, url);
     if (!params) return false;
-    const scopeId = String(profileValue(raw, profile.record.scopeId) || ""), recordId = String(profileValue(raw, profile.record.recordId) || "");
+    const scopeId = String(profileValue(raw, profile2.record.scopeId) || ""), recordId = String(profileValue(raw, profile2.record.recordId) || "");
     if (identity.recordFormat === "positive-integer" && !/^[1-9]\d*$/.test(recordId) || identity.recordFormat === "hex32" && !/^[a-f\d]{32}$/i.test(recordId)) return false;
     try {
       if (identity.scopeTemplate && renderCaptureTemplate(identity.scopeTemplate, params).toLowerCase() !== scopeId.toLowerCase()) return false;
       if (identity.recordParam && params[identity.recordParam] && params[identity.recordParam] !== recordId) return false;
       if (identity.sourceTemplate) {
         const expected = renderCaptureTemplate(identity.sourceTemplate, { ...params, scopeId, recordId });
-        const actual = profileValue(raw, profile.record.sourceUrl);
+        const actual = profileValue(raw, profile2.record.sourceUrl);
         if (typeof actual !== "string" || actual.toLowerCase() !== expected.toLowerCase()) return false;
       }
     } catch {
@@ -1117,12 +1117,12 @@ ${selected}`,
     return true;
   }
   __name(profileIdentityMatches, "profileIdentityMatches");
-  function matchSiteCapture(profile, { url, method, bytes = 0, contentType = "" }) {
-    if (!profile?.enabled) return null;
-    const parsed = locationOf(url, profile.allowedOrigins[0]);
-    if (!profile.allowedOrigins.includes(parsed?.origin)) return null;
+  function matchSiteCapture(profile2, { url, method, bytes = 0, contentType = "" }) {
+    if (!profile2?.enabled) return null;
+    const parsed = locationOf(url, profile2.allowedOrigins[0]);
+    if (!profile2.allowedOrigins.includes(parsed?.origin)) return null;
     if (!parsed || contentType && !/\bjson\b|\+json\b/i.test(contentType)) return null;
-    return (profile.captures || []).find((rule) => rule.method === String(method).toUpperCase() && rule.origin === parsed.origin && pathMatches(rule.path, parsed.pathname) && bytes <= rule.maxResponseBytes) || null;
+    return (profile2.captures || []).find((rule) => rule.method === String(method).toUpperCase() && rule.origin === parsed.origin && pathMatches(rule.path, parsed.pathname) && bytes <= rule.maxResponseBytes) || null;
   }
   __name(matchSiteCapture, "matchSiteCapture");
   function pathMatches(pattern, pathname) {
@@ -1130,11 +1130,11 @@ ${selected}`,
     return new RegExp(`^${source}/?$`, "i").test(pathname);
   }
   __name(pathMatches, "pathMatches");
-  function matchProfilePage(profile, value) {
-    if (!profile?.enabled) return null;
+  function matchProfilePage(profile2, value) {
+    if (!profile2?.enabled) return null;
     const url = locationOf(value);
-    if (!url || url.protocol !== "https:" || !profile.allowedOrigins.includes(url.origin)) return null;
-    return profile.pages.find((page) => profile.captureMode && profile.captureMode !== "api" && page.path === "/**" || pathMatches(page.path, url.pathname)) || null;
+    if (!url || url.protocol !== "https:" || !profile2.allowedOrigins.includes(url.origin)) return null;
+    return profile2.pages.find((page) => profile2.captureMode && profile2.captureMode !== "api" && page.path === "/**" || pathMatches(page.path, url.pathname)) || null;
   }
   __name(matchProfilePage, "matchProfilePage");
   function locationOf(url, base) {
@@ -1163,12 +1163,12 @@ ${selected}`,
     return [];
   }
   __name(extractProfileItems, "extractProfileItems");
-  function testProfileSample(profile, sample) {
-    validateSiteProfile(profile);
-    if (profile.captureMode && profile.captureMode !== "api") throw Error("文本或空白模式不使用接口响应试运行");
-    const choices = profile.captures.map((rule) => ({ rule, entries: extractProfileItems(rule, sample) }));
+  function testProfileSample(profile2, sample) {
+    validateSiteProfile(profile2);
+    if (profile2.captureMode && profile2.captureMode !== "api") throw Error("文本或空白模式不使用接口响应试运行");
+    const choices = profile2.captures.map((rule) => ({ rule, entries: extractProfileItems(rule, sample) }));
     const selected = choices.find((choice) => choice.entries.length) || choices[0];
-    const valid = selected.entries.filter(({ item, kind }) => normalizeCapturedRecord(profile, item, { kind }));
+    const valid = selected.entries.filter(({ item, kind }) => normalizeCapturedRecord(profile2, item, { kind }));
     return {
       ruleId: selected.rule.id,
       matched: selected.entries.length,
@@ -1715,10 +1715,97 @@ ${selected}`,
     }
     if (message.type !== "text" || typeof message.content !== "string") return "";
     if (/<\/?(?:think(?:ing)?|reasoning|analysis|system|developer|tool_call)\b/i.test(message.content)) return "";
-    const text = message.content.replace(/\bBearer\s+\S+|(?:token|password|api[_-]?key|secret)\s*[:=]\s*\S+|\b(?:sk-|ghp_)[\w-]{20,}/gi, "[已隐藏]").replace(/\s+/g, " ").trim();
-    return text.length > 240 ? text.slice(0, 239).replace(/[\uD800-\uDBFF]$/, "") + "…" : text;
+    const text2 = message.content.replace(/\bBearer\s+\S+|(?:token|password|api[_-]?key|secret)\s*[:=]\s*\S+|\b(?:sk-|ghp_)[\w-]{20,}/gi, "[已隐藏]").replace(/\s+/g, " ").trim();
+    return text2.length > 240 ? text2.slice(0, 239).replace(/[\uD800-\uDBFF]$/, "") + "…" : text2;
   }
   __name(plainMessage, "plainMessage");
+  async function loadTimeline(api2, issueId, workspace) {
+    const { status, data } = await api2("GET", "/api/issues/" + pathId(issueId) + "/timeline");
+    const rows = Array.isArray(data) ? data : data?.entries;
+    if (status !== 200 || !Array.isArray(rows) || !rows.every((row) => issueRow(issueId)(row) && (!row.workspace_id || row.workspace_id === workspace))) throw Error("任务动态不可用");
+    return rows.filter((r) => !r.deleted_at && !r.quick_action_id && !r.hidden && (r.type === "activity" || r.type === "comment"));
+  }
+  __name(loadTimeline, "loadTimeline");
+
+  // src/multica/steps.js
+  var sensitive = /password|passwd|secret|authorization|cookie|token|api[_-]?key|private[_-]?key/i;
+  function display(value) {
+    if (value == null) return "";
+    let raw;
+    try {
+      raw = typeof value === "string" ? value : JSON.stringify(value, (k2, v2) => sensitive.test(k2) ? "[已隐藏]" : v2, 2);
+    } catch {
+      return "";
+    }
+    if (!raw || /<\/?(?:think(?:ing)?|reasoning|analysis|system|developer|tool_call)\b/i.test(raw)) return "";
+    return raw.replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/g, "[已隐藏]").replace(/(?:authorization|(?:set-)?cookie)\s*:[^\r\n]*/gi, "[已隐藏]").replace(/\b(?:bearer|basic)\s+\S+|(?:token|password|passwd|api[_-]?key|secret)["']?\s*(?:[:=]\s*|\s+)(?:"[^"]*"|'[^']*'|\S+)|\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{12,}/gi, "[已隐藏]").replace(/(https?:\/\/)[^/\s@]+@/gi, "$1[已隐藏]@").replace(/[A-Za-z0-9+/]{512,}={0,2}/g, "[长数据已隐藏]");
+  }
+  __name(display, "display");
+  function pairing(row) {
+    if (typeof row.call_id === "string" && row.call_id) return "id:" + row.call_id;
+    return typeof row.tool === "string" && /^[\w.-]{1,128}$/.test(row.tool) ? "tool:" + row.tool : "";
+  }
+  __name(pairing, "pairing");
+  function mergeSteps(previous, rows) {
+    const steps = [...previous?.steps || []];
+    let since = previous?.since ?? -1;
+    const open = /* @__PURE__ */ new Map();
+    function queue(step, index) {
+      if (!step.pair || step.finished) return;
+      if (!open.has(step.pair)) open.set(step.pair, []);
+      open.get(step.pair).push(index);
+    }
+    __name(queue, "queue");
+    steps.forEach(queue);
+    for (const row of [...rows].sort((a, b2) => a.seq - b2.seq)) {
+      if (row.seq <= since) continue;
+      since = row.seq;
+      if (row.hidden || row.redacted || row.restricted || row.visibility && row.visibility !== "public" || row.role && row.role !== "assistant" && !(row.type === "tool_result" && row.role === "tool")) continue;
+      if (row.type === "tool_result") {
+        const index = open.get(pairing(row))?.shift();
+        if (index == null) continue;
+        const output = row.tool_details_restricted || steps[index].restricted ? "" : display(row.output ?? row.content);
+        steps[index] = {
+          ...steps[index],
+          finished: true,
+          output: output.slice(0, 16e3),
+          truncated: !!row.output_truncated || output.length > 16e3
+        };
+        continue;
+      }
+      const text2 = plainMessage(row);
+      if (!text2) continue;
+      const step = { seq: since, time: row.created_at, tool: row.type === "tool_use", text: text2 };
+      if (step.tool) {
+        step.pair = pairing(row);
+        if (row.tool_details_restricted) {
+          step.restricted = true;
+          queue(step, steps.length);
+          steps.push(step);
+          continue;
+        }
+        const args = row.input;
+        const command = args && typeof args === "object" && Object.keys(args).length === 1 && (args.command || args.cmd);
+        const input = display(typeof command === "string" ? command : args);
+        step.input = input.slice(0, 8e3);
+        step.inputTruncated = input.length > 8e3;
+        if (row.output != null) {
+          const output = display(row.output);
+          step.output = output.slice(0, 16e3);
+          step.truncated = !!row.output_truncated || output.length > 16e3;
+        }
+        queue(step, steps.length);
+      } else {
+        const detail = display(row.content);
+        step.text = plainMessage({ ...row, content: detail });
+        step.detail = detail.slice(0, 16e3);
+        step.truncated = detail.length > 16e3;
+      }
+      steps.push(step);
+    }
+    return { steps, since };
+  }
+  __name(mergeSteps, "mergeSteps");
 
   // src/history/board.js
   function summarize(data = {}, seen = 0) {
@@ -1736,18 +1823,6 @@ ${selected}`,
     return { run, state, status, bucket, active, comments, question, agent, stamp, unread: stamp > seen };
   }
   __name(summarize, "summarize");
-  function mergeSteps(previous, rows) {
-    const steps = [...previous?.steps || []];
-    let since = previous?.since ?? -1;
-    for (const row of [...rows].sort((a, b2) => a.seq - b2.seq)) {
-      if (row.seq <= since) continue;
-      since = row.seq;
-      const text = plainMessage(row);
-      if (text) steps.push({ seq: since, text, time: row.created_at, tool: row.type === "tool_use" });
-    }
-    return { steps, since };
-  }
-  __name(mergeSteps, "mergeSteps");
   function refreshItems(items, config, api2, current, report, detail = false) {
     return loadSubmittedStatuses(items, config, api2, async (item, result) => {
       if (result.issue) {
@@ -1879,8 +1954,8 @@ ${selected}`,
     const parsed = locationOf(url);
     if (!parsed || parsed.protocol !== "https:") return { key: "unknown", label: "未识别来源" };
     const candidates = profiles.map((p) => ({ ...p, enabled: true }));
-    const profile = selectSiteProfile(profiles, url) || selectSiteProfile(candidates, url) || profiles.find((p) => p.enabled && p.allowedOrigins.includes(parsed.origin)) || candidates.find((p) => p.allowedOrigins.includes(parsed.origin));
-    return profile ? { key: `profile:${profile.id}`, label: profile.metadata?.name || profile.id } : { key: `origin:${parsed.origin}`, label: parsed.hostname };
+    const profile2 = selectSiteProfile(profiles, url) || selectSiteProfile(candidates, url) || profiles.find((p) => p.enabled && p.allowedOrigins.includes(parsed.origin)) || candidates.find((p) => p.allowedOrigins.includes(parsed.origin));
+    return profile2 ? { key: `profile:${profile2.id}`, label: profile2.metadata?.name || profile2.id } : { key: `origin:${parsed.origin}`, label: parsed.hostname };
   }
   __name(processingPageSite, "processingPageSite");
   function processingItemSite(item, profiles) {
@@ -1891,7 +1966,7 @@ ${selected}`,
   __name(processingItemSite, "processingItemSite");
   function processingSiteView(items, profiles, url, selection, previousPageKey) {
     const page = processingPageSite(url, profiles), options2 = /* @__PURE__ */ new Map([["all", { key: "all", label: "全部站点", count: items.length }]]);
-    for (const profile of profiles) options2.set(`profile:${profile.id}`, { key: `profile:${profile.id}`, label: profile.metadata?.name || profile.id, count: 0 });
+    for (const profile2 of profiles) options2.set(`profile:${profile2.id}`, { key: `profile:${profile2.id}`, label: profile2.metadata?.name || profile2.id, count: 0 });
     if (!options2.has(page.key)) options2.set(page.key, { ...page, count: 0 });
     const grouped = items.map((item) => ({ item, site: processingItemSite(item, profiles) }));
     for (const { site } of grouped) {
@@ -1903,8 +1978,8 @@ ${selected}`,
   }
   __name(processingSiteView, "processingSiteView");
   function draftSourceDetailUrl(draft) {
-    const profile = draft.profile || BUILTIN_PROFILES.find((p) => p.id === draft.siteId);
-    const detailUrl = profile ? profileShareUrl(profile, {
+    const profile2 = draft.profile || BUILTIN_PROFILES.find((p) => p.id === draft.siteId);
+    const detailUrl = profile2 ? profileShareUrl(profile2, {
       siteId: draft.siteId,
       scopeId: draft.scopeId,
       recordId: draft.recordId,
@@ -1913,6 +1988,58 @@ ${selected}`,
     return submittedSourceUrl({ detailUrl, sourceUrl: draft.sourceUrl, sourceKey: draft.sourceKey });
   }
   __name(draftSourceDetailUrl, "draftSourceDetailUrl");
+
+  // src/multica/members.js
+  var text = /* @__PURE__ */ __name((value) => typeof value === "string" ? value.trim() : "", "text");
+  function profile(row) {
+    return { userId: text(row.user_id || row.id), name: text(row.name), avatar: text(row.avatar_url) };
+  }
+  __name(profile, "profile");
+  function createMemberDirectory() {
+    let me2, members = /* @__PURE__ */ new Map(), nextCheck = 0, revision = 0;
+    function refresh(api2, workspace, updated, force = false) {
+      if (!force && Date.now() < nextCheck) return;
+      const current = ++revision;
+      nextCheck = Date.now() + 6e4;
+      async function read(path, apply) {
+        try {
+          const { status, data } = await api2("GET", path);
+          if (current !== revision || status !== 200) return;
+          apply(data);
+        } catch {
+          return;
+        }
+        updated();
+      }
+      __name(read, "read");
+      void read("/api/me", (data) => {
+        if (text(data?.id)) me2 = profile(data);
+      });
+      void read("/api/workspaces/" + encodeURIComponent(workspace) + "/members", (data) => {
+        const next = /* @__PURE__ */ new Map();
+        for (const row of listItems(data, "members")) {
+          if (!row || row.workspace_id && row.workspace_id !== workspace) continue;
+          const member = profile(row);
+          if (member.userId) next.set(member.userId, member);
+          if (text(row.id)) next.set(row.id, member);
+        }
+        members = next;
+      });
+    }
+    __name(refresh, "refresh");
+    function resolve(comment) {
+      const id2 = text(comment.author_id), member = members.get(id2);
+      const self = !!me2 && (id2 === me2.userId || member?.userId === me2.userId);
+      return {
+        self,
+        name: self && me2.name || member?.name || text(comment.author_name),
+        avatar: self && me2.avatar || member?.avatar || text(comment.author_avatar_url)
+      };
+    }
+    __name(resolve, "resolve");
+    return { refresh, resolve };
+  }
+  __name(createMemberDirectory, "createMemberDirectory");
 
   // node_modules/marked/lib/marked.esm.js
   function L() {
@@ -3209,8 +3336,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (token.type === "space" || token.type === "br") return " ";
         if (token.type === "list") return token.items.map((item) => plain(item.tokens)).join(" ") + " ";
         if (token.type === "table") return tableRows(token).flatMap((row) => row.map((cell) => plain(cell.tokens))).join(" ") + " ";
-        const text = token.tokens ? plain(token.tokens) : token.text || "";
-        return ["heading", "paragraph", "blockquote", "code"].includes(token.type) ? text + " " : text;
+        const text2 = token.tokens ? plain(token.tokens) : token.text || "";
+        return ["heading", "paragraph", "blockquote", "code"].includes(token.type) ? text2 + " " : text2;
       }).join("");
     }
     __name(plain, "plain");
@@ -3222,11 +3349,110 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   __name(markdownSummary, "markdownSummary");
 
+  // src/ui/activity.js
+  function activityRows(ctx, data, api2, all) {
+    const { t, agentName, agentImage } = ctx;
+    function actor(type, id2, name, avatar) {
+      if (type === "member") {
+        const member = ctx.member({ author_id: id2, author_name: name, author_avatar_url: avatar });
+        return { name: member.name || t("成员", "Member") + (id2 ? " · " + String(id2).slice(0, 6) : ""), image: avatarSource(member.avatar, api2) };
+      }
+      if (type === "agent") return { name: name || agentName(id2) || "Agent", image: agentImage(id2) || avatarSource(avatar, api2) };
+      return { name: name || (type === "squad" ? t("团队", "Squad") : t("系统", "System")) };
+    }
+    __name(actor, "actor");
+    function status(key) {
+      return data.statusNames?.get(key) || key === data.status && data.issue?.status_name || t(issueStatusLabel(key), String(key || "?").replaceAll("_", " "));
+    }
+    __name(status, "status");
+    const entries2 = /* @__PURE__ */ new Map();
+    for (const entry of data.activity?.rows || []) entries2.set(entry.type + entry.id, entry);
+    if (all && data.detail) for (const c of data.comments) {
+      const key = "comment" + c.id, old = entries2.get(key);
+      entries2.set(key, {
+        ...old,
+        id: c.id,
+        type: "comment",
+        actor_type: c.author_type,
+        actor_id: c.author_id,
+        actor_name: c.author_name || old?.actor_name,
+        actor_avatar_url: c.author_avatar_url || old?.actor_avatar_url,
+        content: c.content,
+        parent_id: c.parent_id,
+        created_at: c.created_at
+      });
+    }
+    const rows = [];
+    for (const e of entries2.values()) {
+      const important = e.type === "activity" && ["assignee_changed", "status_changed"].includes(e.action);
+      if (!all && !important) continue;
+      const d2 = e.details || {};
+      const row = {
+        id: e.id,
+        time: e.created_at,
+        who: actor(e.actor_type, e.actor_id, e.actor_name, e.actor_avatar_url),
+        comment: e.type === "comment",
+        important
+      };
+      if (row.comment) {
+        row.text = (e.parent_id ? t("回复了", "replied") : t("评论了", "commented")) + " · " + markdownSummary(e.content).slice(0, 160);
+      } else if (e.action === "status_changed") {
+        row.text = t("状态从 " + status(d2.from) + " 改为 " + status(d2.to), "changed status from " + status(d2.from) + " to " + status(d2.to));
+        if (d2.handoff_to_id) {
+          row.to = actor(d2.handoff_to_type, d2.handoff_to_id, d2.handoff_to_name);
+          row.note = typeof d2.handoff_note === "string" ? d2.handoff_note : "";
+          row.outcome = d2.handoff_to_type === "member" ? t("（成员，不启动运行）", " (member, no run)") : String(d2.handoff_run) === "true" ? t("并开始运行", "and started a run") : "";
+        }
+      } else if (e.action === "assignee_changed") {
+        row.text = d2.to_id ? t("分配给", "assigned to") + " " + actor(d2.to_type, d2.to_id, d2.to_name).name : t("取消了指派", "removed the assignee");
+      } else {
+        row.text = {
+          created: t("创建了任务", "created the issue"),
+          priority_changed: t("修改了优先级", "changed priority") + " · " + [d2.from, d2.to].join(" → "),
+          title_changed: t("修改了标题", "edited the title"),
+          description_updated: t("更新了描述", "updated the description"),
+          task_cancelled: t("取消了运行", "cancelled a run"),
+          task_rerun: t("重新运行了任务", "restarted the task"),
+          label_added: t("添加标签", "added label") + " " + (d2.label_name || ""),
+          label_removed: t("移除标签", "removed label") + " " + (d2.label_name || ""),
+          project_changed: t("更改了项目", "changed the project"),
+          due_date_changed: t("修改了截止日期", "changed the due date")
+        }[e.action] || String(e.action || t("更新了任务", "updated the issue")).replaceAll("_", " ");
+      }
+      rows.push(row);
+    }
+    return rows.sort((a, b2) => Date.parse(a.time) - Date.parse(b2.time));
+  }
+  __name(activityRows, "activityRows");
+  function activityLine(row, { node: node2, t, timestamp, fold }) {
+    const line = node2("div", "activity-line");
+    const body = node2("div", "activity-body");
+    body.append(node2("strong", "", row.who.name), node2("span", "", " " + row.text));
+    if (row.to) {
+      const handoff = node2("div", "activity-handoff");
+      handoff.append(
+        node2("span", "", t("↳ 已交给", "↳ Handed to")),
+        agentAvatar(row.to.name, row.to.image),
+        node2("strong", "", row.to.name),
+        node2("span", "", row.outcome)
+      );
+      body.append(handoff);
+      if (row.note) {
+        const note = fold("handoff:" + row.id, t("查看交接说明", "Handoff notes"));
+        note.append(node2("div", "board-body", row.note));
+        body.append(note);
+      }
+    }
+    line.append(agentAvatar(row.who.name, row.who.image), body, node2("time", "", timestamp(row.time)));
+    return line;
+  }
+  __name(activityLine, "activityLine");
+
   // src/ui/board-view.js
-  function node(tag, cls = "", text = "") {
+  function node(tag, cls = "", text2 = "") {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
-    el.textContent = text;
+    el.textContent = text2;
     return el;
   }
   __name(node, "node");
@@ -3265,10 +3491,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function createBoardView(ctx) {
     const { $: $2, t, agentName, reply } = ctx;
     let signature = "", expanded = /* @__PURE__ */ new Set(), initial = true;
+    let activityOpen = false, activityFilter = "all", conversationTop = 0;
     function reset() {
       signature = "";
       expanded.clear();
       initial = true;
+      activityOpen = false;
+      activityFilter = "all";
+      conversationTop = 0;
+      $2("board-reply").hidden = false;
+      $2("board-timeline").replaceChildren();
     }
     __name(reset, "reset");
     function timestamp(time) {
@@ -3326,7 +3558,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     __name(issueName, "issueName");
     function chip(data) {
       const label = data.question ? t("待回复", "Needs reply") : data.status === "in_review" && !data.active ? t("待审核", "Review") : data.status === "blocked" && !data.active ? t("已阻塞", "Blocked") : data.state !== "unknown" ? stateName(data.state) : data.status ? issueName(data.status) : t("待同步", "Pending");
-      return node("span", "board-chip " + data.bucket, label);
+      const running = data.state === "running" && !data.question;
+      return node("span", "board-chip " + data.bucket + (running ? " board-running" : ""), label);
     }
     __name(chip, "chip");
     function identity(item, data) {
@@ -3405,6 +3638,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       $2("board-filters").replaceChildren(...Object.entries(filters).map(([value, label]) => {
         const count = rows.filter((r) => value === "all" || r.data.bucket === value).length;
         const tab = button(label + " " + count, () => ctx.setFilter(value), "board-filter");
+        if (value === "running" && rows.some((r) => r.data.bucket === "running" && r.data.state === "running")) tab.className += " board-running";
         tab.setAttribute("aria-pressed", String(filter === value));
         return tab;
       }));
@@ -3432,45 +3666,69 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return el;
     }
     __name(fold, "fold");
-    function runBlock(run, log, index) {
-      const box = node("section", "board-event run");
-      const caption = [t("第 " + index + " 轮", "Run " + index), agentName(run.agent_id), stateName(runState(run))].filter(Boolean).join(" · ");
-      const clock = node("span", "board-clock", elapsed(run));
+    function duration(run) {
+      const raw = elapsed(run);
+      if (!raw) return "";
+      return t("用时 " + raw.replace("h", "小时").replace("m", "分钟").replace("s", "秒"), "Worked for " + raw);
+    }
+    __name(duration, "duration");
+    function runBlock(run, log, index, embedded = false) {
+      const box = node("section", embedded ? "board-work" : "board-event run");
+      const state = runState(run), steps = log?.steps || [];
+      const detail = fold("run:" + run.id, "");
+      const summary = detail.querySelector("summary");
+      summary.className = "work-summary";
+      const clock = node("span", "board-clock", duration(run));
       clock.dataset.run = run.id;
-      if (run.agent_id) box.append(agentAvatar(agentName(run.agent_id), ctx.agentImage(run.agent_id)));
-      box.append(node("strong", "", caption), clock, node("time", "", timestamp(run.started_at || run.created_at)));
-      if (run.error) box.append(node("div", "board-error", String(run.error).slice(0, 800)));
-      const steps = log?.steps || [], last = steps.at(-1);
-      const format = /* @__PURE__ */ __name((step) => (step.tool ? t("调用工具 · ", "Tool · ") : "") + step.text, "format");
-      if (last) box.append(node("div", "board-latest", format(last)));
-      const key = "run:" + run.id;
-      const detail = fold(key, t("执行步骤", "Steps") + (log?.steps ? " (" + steps.length + ")" : ""));
+      if (!embedded && run.agent_id) summary.append(agentAvatar(agentName(run.agent_id), ctx.agentImage(run.agent_id)));
+      if (!embedded) summary.append(node("strong", "", [t("第 " + index + " 轮", "Run " + index), agentName(run.agent_id)].filter(Boolean).join(" · ")));
+      if (!embedded || state !== "completed") summary.append(node("span", state === "running" ? "board-running" : "", stateName(state)));
+      summary.append(clock, node("span", "work-count", t("步骤", "Steps") + (log?.steps ? " " + steps.length : "")));
       if (log?.error) detail.append(button(t("读取失败，重试", "Retry loading steps"), () => ctx.loadSteps(run)));
       else if (!steps.length) detail.append(node("p", "board-note", !log || log.pending ? t("正在读取…", "Loading…") : t("暂无公开步骤", "No public steps")));
       for (const step of steps) {
-        const line = node("div", "board-step");
-        line.append(node("time", "", timestamp(step.time)), node("span", "", format(step)));
+        let section = function(label, text2, truncated) {
+          if (label) line.append(node("strong", "step-label", label));
+          line.append(node("pre", "step-code", text2 || t("未提供可显示的内容", "No content available")));
+          if (truncated) line.append(node("div", "board-note", t("内容已截断", "Content truncated")));
+        };
+        __name(section, "section");
+        const line = fold("step:" + run.id + ":" + step.seq, "");
+        line.className = "board-step";
+        const title2 = step.tool ? t("调用工具 · ", "Tool · ") + step.text : step.text;
+        line.querySelector("summary").append(node("span", "step-title", title2), node("time", "", timestamp(step.time)));
+        if (step.restricted) line.append(node("p", "board-note", t("此调用的详情受限", "Tool details restricted")));
+        else if (step.tool) {
+          section(t("输入", "Input"), step.input, step.inputTruncated);
+          section(t("结果", "Result"), step.output ?? (state === "running" && !step.finished ? t("等待结果…", "Awaiting result…") : ""), step.truncated);
+        } else section("", step.detail || step.text, step.truncated);
         detail.append(line);
       }
       detail.addEventListener("toggle", () => {
         if (detail.isConnected && detail.open && !log) void ctx.loadSteps(run);
       });
       box.append(detail);
+      const last = steps.at(-1);
+      if (state === "running" && last) box.append(node("div", "board-latest", (last.tool ? t("调用工具 · ", "Tool · ") : "") + last.text));
+      if (run.error) box.append(node("div", "board-error", String(run.error).slice(0, 800)));
       return box;
     }
     __name(runBlock, "runBlock");
-    function commentBlock(comment, comments, config) {
+    function commentBlock(comment, comments, config, member, work) {
       const ai = comment.author_type === "agent";
       const box = node("section", "board-event " + (ai ? "ai" : "human"));
-      const who = comment.author_name || (ai ? agentName(comment.author_id) || "Agent" : comment.author_type === "member" ? t("人工成员", "Member") : t("未知作者", "Unknown author"));
+      const who = member ? member.name || (member.self ? t("我", "Me") : t("成员", "Member") + (comment.author_id ? " · " + String(comment.author_id).slice(0, 6) : "")) : comment.author_name || (ai ? agentName(comment.author_id) || "Agent" : t("未知作者", "Unknown author"));
+      const label = member?.self && member.name ? who + t("（我）", " (you)") : who;
       const head = node("div", "board-line");
       if (ai) head.append(agentAvatar(who, ctx.agentImage(comment.author_id)));
+      if (member) head.append(agentAvatar(who, avatarSource(member.avatar, config.api)));
       head.append(
-        node("strong", "", who),
+        node("strong", "", label),
         node("time", "", timestamp(comment.created_at)),
         button(t("回复", "Reply"), () => reply.target(comment, who))
       );
       box.append(head);
+      if (work) box.append(work);
       const parent = comments.get(comment.parent_id);
       if (parent) box.append(node("blockquote", "", markdownSummary(parent.content).slice(0, 140)));
       if (comment.question_open) box.append(node("span", "board-unread", t("待回复", "Needs reply")));
@@ -3485,11 +3743,30 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       $2("board-back").textContent = t("‹ 返回看板", "‹ Back");
       $2("board-refresh").textContent = t("刷新", "Refresh");
       $2("board-refresh").disabled = busy || !config;
+      const toggle = $2("board-activity");
+      toggle.textContent = activityOpen ? t("返回对话", "Conversation") : t("动态", "Activity");
+      toggle.setAttribute("aria-pressed", String(activityOpen));
+      const area = $2("board-timeline");
+      function switchMode() {
+        signature = "";
+        timeline(item, data, config, logs, busy, english);
+        area.scrollTop = activityOpen ? 0 : conversationTop;
+      }
+      __name(switchMode, "switchMode");
+      toggle.onclick = () => {
+        if (!activityOpen) conversationTop = area.scrollTop;
+        activityOpen = !activityOpen;
+        $2("board-reply").hidden = activityOpen;
+        switchMode();
+      };
       const events = data.detail ? data.comments : [];
+      const rows = activityRows(ctx, data, config?.api, activityOpen);
       const runs = [...data.runs || []].sort((a, b2) => Date.parse(a.created_at) - Date.parse(b2.created_at));
       const ids = /* @__PURE__ */ new Set([agentId(item, data), ...runs.map((run) => run.agent_id)]);
       for (const event of events) if (event.author_type === "agent") ids.add(event.author_id);
       const agents = [...ids].filter(Boolean).map((id2) => [id2, agentName(id2), ctx.agentImage(id2)]);
+      const members = /* @__PURE__ */ new Map();
+      for (const event of events) if (event.author_type === "member") members.set(event.id, ctx.member(event));
       const next = JSON.stringify([
         english,
         data.kind,
@@ -3497,43 +3774,80 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         data.partial,
         events,
         agents,
+        [...members.values()],
+        rows,
+        data.activity?.error,
+        data.activity?.pending,
+        data.statusNames?.get(data.status),
         runs.map((run) => [run, logs.get(run.id)?.since, logs.get(run.id)?.error])
       ]);
       if (signature === next) {
         for (const clock of $2("board-timeline").querySelectorAll(".board-clock")) {
           const run = clock.dataset.run ? runs.find((r) => r.id === clock.dataset.run) : data.run;
-          const value = elapsed(run);
+          const value = clock.dataset.run ? duration(run) : elapsed(run);
           if (clock.textContent !== value) clock.textContent = value;
         }
         return;
       }
       signature = next;
-      const area = $2("board-timeline"), top = area.scrollTop;
+      const top = area.scrollTop;
       const follow = !initial && area.scrollHeight - area.clientHeight - top < 48;
       const heading = node("section", "board-heading");
       heading.append(node("h3", "", title(item, data)));
       const meta = node("div", "board-line");
-      meta.append(chip(data), agentBadge(item, data), node("span", "", "Issue · " + issueName(data.status || item.status)), node("span", "board-clock", elapsed(data.run)));
+      meta.append(chip(data), agentBadge(item, data), node("span", "", "Issue · " + (data.issue?.status_name || data.statusNames?.get(data.status) || issueName(data.status || item.status))), node("span", "board-clock", elapsed(data.run)));
       const links = node("div", "board-line");
       links.append(source(item, ctx.profileRegistry()));
       const url = config && multicaIssueWebUrl(config, { ...item, identifier: data.issue?.identifier || item.identifier });
       if (url) links.append(button(t("在 Multica 打开 ↗", "Open in Multica ↗"), () => window.location.assign(multicaIssueOpenUrl(url))));
       heading.append(meta, links);
-      if (data.issue) {
+      if (data.issue && !activityOpen) {
         const original = fold("original", t("原始任务与附件", "Original issue & attachments"));
         original.append(node("div", "board-body", data.issue.description || data.issue.title));
         files(original, data.issue.attachments, config.api);
         heading.append(original);
       }
-      const nodes = [heading, node("strong", "board-caption", t("执行反馈与对话", "Activity & replies"))];
+      const nodes = [heading];
       if (problem(data)) nodes.push(node("div", "board-note", problem(data)));
-      const comments = new Map(events.map((c) => [c.id, c]));
-      const stream = runs.map((run, i) => ({ time: run.started_at || run.created_at, el: runBlock(run, logs.get(run.id), i + 1) }));
-      for (const c of events) stream.push({ time: c.created_at, el: commentBlock(c, comments, config) });
-      if (events.length >= 200) nodes.push(node("div", "board-note", t("这里展示最近的对话，更早记录可在 Multica 查看。", "Recent replies shown. Open Multica for older history.")));
-      if (!stream.length && !problem(data)) nodes.push(node("p", "empty", t("暂无执行反馈，可以在下方继续对话。", "No updates yet. Send a reply below.")));
+      const line = /* @__PURE__ */ __name((row) => activityLine(row, { node, t, timestamp, fold }), "line");
+      const stream = [];
+      if (activityOpen) {
+        const bar = node("div", "activity-filters");
+        const count = rows.filter((row) => row.comment).length;
+        for (const [key, label] of [["all", t("全部", "All")], ["comments", t("仅评论", "Comments") + " " + count], ["events", t("动态", "Events") + " " + (rows.length - count)]]) {
+          const tab = button(label, () => {
+            activityFilter = key;
+            switchMode();
+          }, "activity-" + key);
+          tab.setAttribute("aria-pressed", String(activityFilter === key));
+          bar.append(tab);
+        }
+        nodes.push(bar);
+        if (data.activity?.error) nodes.push(node("p", "board-note", t("动态读取失败，点击刷新重试。", "Activity unavailable. Refresh to retry.")));
+        else if (data.activity?.pending) nodes.push(node("p", "board-note", t("正在同步…", "Syncing…")));
+        for (const row of rows) if (activityFilter === "all" || row.comment === (activityFilter === "comments"))
+          stream.push({ time: row.time, el: line(row) });
+        if (!stream.length && !problem(data) && !data.activity?.error && !data.activity?.pending) nodes.push(node("p", "empty", t("暂无动态", "No activity yet")));
+      } else {
+        nodes.push(node("strong", "board-caption", t("执行反馈与对话", "Activity & replies")));
+        const comments = new Map(events.map((c) => [c.id, c]));
+        const replies = /* @__PURE__ */ new Map();
+        for (const c of events) if (c.author_type === "agent" && c.source_task_id) replies.set(c.source_task_id, c);
+        const work = /* @__PURE__ */ new Map();
+        runs.forEach((run, i) => {
+          const c = replies.get(run.id);
+          const linked = c && (!run.agent_id || c.author_id === run.agent_id);
+          const block = runBlock(run, logs.get(run.id), i + 1, !!linked);
+          if (linked) work.set(c.id, block);
+          else stream.push({ time: run.started_at || run.created_at, el: block });
+        });
+        for (const c of events) stream.push({ time: c.created_at, el: commentBlock(c, comments, config, members.get(c.id), work.get(c.id)) });
+        for (const row of rows) if (row.important) stream.push({ time: row.time, el: line(row) });
+        if (events.length >= 200) nodes.push(node("div", "board-note", t("这里展示最近的对话，更早记录可在 Multica 查看。", "Recent replies shown. Open Multica for older history.")));
+        if (!stream.length && !problem(data)) nodes.push(node("p", "empty", t("暂无执行反馈，可以在下方继续对话。", "No updates yet. Send a reply below.")));
+      }
       area.replaceChildren(...nodes, ...stream.sort((a, b2) => Date.parse(a.time) - Date.parse(b2.time)).map((x2) => x2.el));
-      area.scrollTop = follow || initial && data.detail && events.length > 2 ? area.scrollHeight : top;
+      area.scrollTop = follow || initial && data.detail && events.length > 2 && !activityOpen ? area.scrollHeight : top;
       if (data.detail) initial = false;
     }
     __name(timeline, "timeline");
@@ -3668,6 +3982,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   __name(postReply, "postReply");
 
   // src/ui/board-reply.js
+  function screenshotHint(platform, t) {
+    if (/CrOS/i.test(platform)) return t("按 Ctrl + Shift + 显示窗口 框选截图，再按 Ctrl + V 粘贴。", "Press Ctrl + Shift + Show windows, select an area, then paste with Ctrl + V.");
+    if (/Windows|Win32|Win64/i.test(platform)) return t("按 Win + Shift + S 框选截图，再按 Ctrl + V 粘贴。", "Press Win + Shift + S, select an area, then paste with Ctrl + V.");
+    if (/Mac/i.test(platform) && !/iPhone|iPad|Mobile/.test(platform)) return t("按 ⌃⇧⌘4 框选截图，再按 ⌘V 粘贴。", "Press ⌃⇧⌘4, select an area, then paste with ⌘V.");
+    if (/Linux/i.test(platform) && !/Android/i.test(platform)) return t("按 PrtSc 截图并复制到剪贴板，再按 Ctrl + V 粘贴。", "Use PrtSc, copy the screenshot and paste with Ctrl + V.");
+    return t("使用系统截图，复制后粘贴到回复框，或从附件选择图片。", "Use your system screenshot tool. Paste the image here or attach the file.");
+  }
+  __name(screenshotHint, "screenshotHint");
   function createReplyBox(ctx) {
     const { $: $2, t, root, agentName } = ctx;
     const container = $2("board-reply");
@@ -3682,7 +4004,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     __name(reset, "reset");
     function target(comment, name) {
       if (!active || active.busy) return;
-      active.parent = { id: comment.id, name, agentId: comment.author_type === "agent" ? comment.author_id : "" };
+      active.parent = {
+        id: comment.id,
+        name,
+        memberId: comment.author_type === "member" ? comment.author_id : "",
+        agentId: comment.author_type === "agent" ? comment.author_id : ""
+      };
       update();
       input.focus();
     }
@@ -3711,6 +4038,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       fileInput.multiple = true;
       fileInput.hidden = true;
       const attach = button(t("＋ 附件", "＋ File"), () => fileInput.click());
+      const platform = [globalThis.navigator?.platform, globalThis.navigator?.userAgent].join(" ");
+      const hint = screenshotHint(platform, t);
+      const screenshot = button(t("截图", "Screenshot"), () => {
+        tip.hidden = !tip.hidden;
+        box.focus();
+      });
+      const tip = node("div", "board-note", hint);
+      tip.hidden = true;
+      screenshot.title = hint;
       const quote = node("select", "board-quote");
       const send2 = button(t("发送回复", "Reply"), () => submit(false), "board-send");
       const steer = button(t("补充到本轮", "Add to run"), () => submit(true), "board-steer");
@@ -3739,9 +4075,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           quote.selectedIndex = 0;
           if (!source || draft.busy) return;
           try {
-            const text = source.text()?.trim();
-            if (!text) throw Error(t("请先选取网页文字或捕获内容", "Select page text or capture an issue first"));
-            box.setRangeText((box.value ? "\n" : "") + text.split("\n").map((s) => "> " + s).join("\n") + "\n", box.selectionStart, box.selectionEnd, "end");
+            const text2 = source.text()?.trim();
+            if (!text2) throw Error(t("请先选取网页文字或捕获内容", "Select page text or capture an issue first"));
+            box.setRangeText((box.value ? "\n" : "") + text2.split("\n").map((s) => "> " + s).join("\n") + "\n", box.selectionStart, box.selectionEnd, "end");
             box.oninput();
             box.focus();
           } catch (error) {
@@ -3777,13 +4113,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         fileInput.value = "";
       };
       box.onpaste = (e) => {
-        if (e.clipboardData?.files.length) {
-          e.preventDefault();
-          addFiles(e.clipboardData.files);
-        }
+        const data2 = e.clipboardData;
+        const files2 = data2?.files?.length ? [...data2.files] : Array.from(data2?.items || []).filter((item2) => item2.kind === "file" && item2.type?.startsWith("image/")).map((item2) => item2.getAsFile()).filter(Boolean);
+        if (!files2.length || draft.busy) return;
+        e.preventDefault();
+        tip.hidden = true;
+        addFiles(files2);
       };
-      actions.append(attach, quote, recipient, steer, send2);
-      container.replaceChildren(notice, chips, box, fileInput, actions);
+      actions.append(attach, screenshot, quote, recipient, steer, send2);
+      container.replaceChildren(notice, tip, chips, box, fileInput, actions);
       const syncRecipient = bindAgentPicker(recipient);
       function destination() {
         const { issue, run, state } = draft.data;
@@ -3825,19 +4163,33 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         const { agentId, runId } = target2;
         const enabled = draft.data.kind === "ready" && !!draft.data.issue?.id && !!config;
         updateRecipient(target2, enabled);
-        notice.textContent = draft.notice;
-        notice.hidden = !draft.notice;
+        notice.textContent = typeof draft.notice === "function" ? draft.notice() : draft.notice;
+        notice.hidden = !notice.textContent;
         chips.replaceChildren();
-        if (draft.parent) chips.append(button(t("回复 ", "Reply to ") + draft.parent.name + " ×", () => {
-          draft.parent = null;
-          redraw();
-        }));
-        for (const file of draft.files) chips.append(button(file.name + " ×", () => {
-          draft.files = draft.files.filter((f) => f !== file);
-          redraw();
-        }));
+        if (draft.parent) {
+          const { memberId, name } = draft.parent;
+          const nickname = memberId && ctx.member?.({ author_id: memberId }).name;
+          chips.append(button(t("回复 ", "Reply to ") + (nickname || name) + " ×", () => {
+            draft.parent = null;
+            redraw();
+          }));
+        }
+        for (const file of draft.files) {
+          const group = node("span", "board-file");
+          const open = button(file.name, () => ctx.openAttachmentPreview(file), "board-file-preview");
+          const remove = button("×", () => {
+            draft.files = draft.files.filter((f) => f !== file);
+            redraw();
+          }, "board-file-remove");
+          open.title = t("预览附件", "Preview attachment");
+          remove.setAttribute("aria-label", t("移除 ", "Remove ") + file.name);
+          open.disabled = !!draft.busy || !ctx.openAttachmentPreview;
+          remove.disabled = !!draft.busy;
+          group.append(open, remove);
+          chips.append(group);
+        }
         chips.hidden = !chips.childElementCount;
-        for (const el of [attach, quote, box, ...chips.children]) el.disabled = !!draft.busy;
+        for (const el of [attach, screenshot, quote, box, ...chips.children]) el.disabled = !!draft.busy;
         steer.hidden = !runId || !agentId || !!draft.parent || !!draft.files.length || draft.data.run?.can_supplement === false;
         send2.disabled = steer.disabled = !!draft.busy || !enabled || !draft.text.trim();
       }
@@ -3875,13 +4227,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           draft.files = [];
           draft.uncertain = false;
           const posted = result.steered ? t("已提交本轮补充", "Supplement submitted") : t("回复已发布", "Reply posted");
-          const by = result.comment?.author_type === "member" ? t("人工成员", "Member") : result.comment?.author_type === "agent" ? t("智能体", "Agent") : "";
-          draft.notice = [result.warning || posted, by].filter(Boolean).join(" · ");
+          const { author_type, author_id, author_name } = result.comment;
+          const message = result.warning || posted;
+          draft.notice = () => {
+            const by = author_type === "member" ? ctx.member?.({ author_id, author_name }).name : author_type === "agent" ? t("智能体", "Agent") : "";
+            return [message, by].filter(Boolean).join(" · ");
+          };
           if (active === draft) {
             input.value = "";
             const area = $2("board-timeline");
             area.scrollTop = area.scrollHeight;
-            ctx.reload();
+            ctx.reload(author_type);
           }
         } catch (error) {
           draft.uncertain || (draft.uncertain = !!error.uncertain);
@@ -3909,6 +4265,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const { $: $2, readValue, writeValue, settings, request } = ctx;
     let page, selected, filter = "all", detail, scroll = 0, config, scope = "", seen = {}, english;
     let generation = 0, busy = false, timer, cache = /* @__PURE__ */ new Map(), logs = /* @__PURE__ */ new Map();
+    let members = createMemberDirectory(), activity = {}, statusNames = /* @__PURE__ */ new Map(), statusesChecked = 0;
     const t = /* @__PURE__ */ __name((zh, en) => english ? en : zh, "t");
     const visible = /* @__PURE__ */ __name(() => !document.hidden && !$2("view-processing").hidden && $2("launch").getAttribute("aria-expanded") === "true", "visible");
     const context = /* @__PURE__ */ __name((c) => c ? [c.api, c.workspace, connectionCacheTag(c.api, c.token)].join(":") : "", "context");
@@ -3920,7 +4277,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     }
     __name(connection, "connection");
-    const agentOption = /* @__PURE__ */ __name((id2) => id2 && Array.from($2("agent").options).find((o) => o.value === id2), "agentOption");
+    const agentOption = /* @__PURE__ */ __name((id2) => id2 ? Array.from($2("agent").options).find((o) => o.value === id2) : void 0, "agentOption");
     const agentImage = /* @__PURE__ */ __name((id2) => agentOption(id2)?.dataset.avatar || "", "agentImage");
     function agentName(id2) {
       const option = agentOption(id2);
@@ -3944,6 +4301,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       else reply.leave();
       pause();
       detail = item;
+      activity = {};
+      logs.clear();
       view.reset();
       render();
       if (item) $2("board-back").focus({ preventScroll: true });
@@ -3964,15 +4323,24 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     }
     __name(markRead, "markRead");
+    function refreshMembers(force = false) {
+      const directory = members;
+      directory.refresh(request(config), config.workspace, () => {
+        if (directory === members && detail && shared.enabled()) draw();
+      }, force);
+    }
+    __name(refreshMembers, "refreshMembers");
     const shared = {
       ...ctx,
       t,
       agentName,
       agentImage,
+      member: /* @__PURE__ */ __name((comment) => members.resolve(comment), "member"),
       enabled: /* @__PURE__ */ __name(() => visible() && !!config && context(connection()) === scope, "enabled"),
-      reload: /* @__PURE__ */ __name(() => {
+      reload: /* @__PURE__ */ __name((authorType) => {
         pause();
-        void refresh(true);
+        if (authorType === "member" && shared.enabled()) refreshMembers();
+        void refresh();
       }, "reload")
     };
     const reply = createReplyBox(shared);
@@ -4001,7 +4369,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         const data = snapshot(detail);
         markRead(data);
         reply.show(detail, data, config, english);
-        view.timeline(detail, data, config, logs, busy, english);
+        view.timeline(detail, { ...data, activity, statusNames }, config, logs, busy, english);
       } else {
         const rows = page.items.map((item) => ({ item, data: snapshot(item) }));
         view.list(page, rows, filter, busy, config);
@@ -4020,6 +4388,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (next !== scope) {
         pause();
         scope = next;
+        members = createMemberDirectory();
+        activity = {};
+        statusNames = /* @__PURE__ */ new Map();
+        statusesChecked = 0;
         seen = {};
         cache.clear();
         logs.clear();
@@ -4038,6 +4410,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (page?.selected !== nextPage.selected || detail && !nextPage.items.includes(detail)) {
         pause();
         detail = null;
+        activity = {};
+        logs.clear();
         view.reset();
         $2("board-list").scrollTop = 0;
       }
@@ -4046,6 +4420,39 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       draw();
     }
     __name(render, "render");
+    function refreshActivity(data, force) {
+      const issue = data.issue;
+      const key = JSON.stringify([issue.id, issue.status, issue.assignee_id, issue.last_activity_at, issue.updated_at]);
+      const now = Date.now();
+      if (!force && key === activity.key && now - activity.checked < 3e4) return;
+      const api2 = request(config), workspace = config.workspace;
+      const next = { key, checked: now, rows: activity.rows, pending: true };
+      activity = next;
+      const valid = /* @__PURE__ */ __name(() => next === activity && detail && shared.enabled(), "valid");
+      void loadTimeline(api2, issue.id, workspace).then((rows) => {
+        if (!valid()) return;
+        next.rows = rows;
+        if (!data.comments.some((c) => c.author_type === "member") && rows.some((e) => e.actor_type === "member" || e.details?.to_type === "member" || e.details?.handoff_to_type === "member")) refreshMembers(force);
+      }).catch(() => {
+        next.error = true;
+      }).finally(() => {
+        next.pending = false;
+        if (valid()) draw();
+        else next.checked = 0;
+      });
+      if (force || now - statusesChecked > 3e5) {
+        statusesChecked = now;
+        const directory = members;
+        void api2("GET", "/api/issue-statuses").then(({ status, data: data2 }) => {
+          const rows = Array.isArray(data2) ? data2 : data2?.statuses;
+          if (directory !== members || status !== 200 || !Array.isArray(rows)) return;
+          statusNames = new Map(rows.filter((r) => r?.key && r.name && !r.is_system && (!r.workspace_id || r.workspace_id === workspace)).map((r) => [r.key, r.name]));
+          if (detail && shared.enabled()) draw();
+        }).catch(() => {
+        });
+      }
+    }
+    __name(refreshActivity, "refreshActivity");
     async function loadSteps(run, auto = false) {
       const previous = logs.get(run.id);
       if (!detail || !shared.enabled() || previous?.pending || previous?.finished && !previous.error) return;
@@ -4089,6 +4496,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       try {
         await refreshItems(items, config, request(config), current, (item, result) => {
           const previous = cache.get(item);
+          if (detail && !result.issue && result.kind !== "error") {
+            activity = {};
+            logs.clear();
+          }
           if (result.kind === "error" && previous?.issue) result = { ...previous, kind: "error" };
           if (result.partial) {
             result.comments || (result.comments = previous?.comments);
@@ -4099,7 +4510,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }, !!detail);
         if (detail && current()) {
           const data = snapshot(detail);
-          if (data.run && data.kind === "ready") await loadSteps(data.run, true);
+          if (data.kind === "ready") {
+            if (data.comments.some((c) => c.author_type === "member")) refreshMembers(force);
+            refreshActivity(data, force);
+            const tracked = (data.runs || []).filter((run) => {
+              const log = logs.get(run.id);
+              return run === data.run || runState(run) === "running" || log && !log.finished && !log.error;
+            });
+            await Promise.all(tracked.map((run) => loadSteps(run, true)));
+          }
         }
       } finally {
         if (generation === token) {
@@ -4170,9 +4589,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // src/ui/page-layout.js
   var DRAWER_DURATION = 320;
   var DRAWER_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)";
-  function resolveDrawerPresentation(profile, builtins = []) {
-    const presentation = profile?.presentation || {};
-    const defaults = builtins.find((item) => item.id === profile?.id)?.presentation;
+  function resolveDrawerPresentation(profile2, builtins = []) {
+    const presentation = profile2?.presentation || {};
+    const defaults = builtins.find((item) => item.id === profile2?.id)?.presentation;
     return { ...presentation, drawerPaddingSelectors: presentation.drawerPaddingSelectors ?? defaults?.drawerPaddingSelectors ?? [] };
   }
   __name(resolveDrawerPresentation, "resolveDrawerPresentation");
@@ -4197,8 +4616,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     function updateStyle() {
       const style = document2.getElementById("bugdone-multica-page-shift");
       if (!style) return;
-      const text = (getPresentation().drawerSelectors || []).map((selector) => `html[data-bugdone-multica-drawer-open="true"] ${selector}{right:var(--bugdone-multica-drawer-width)!important;max-width:calc(100vw - var(--bugdone-multica-drawer-width))!important;transition:right var(--bugdone-multica-drawer-duration,320ms) ${DRAWER_EASING},max-width var(--bugdone-multica-drawer-duration,320ms) ${DRAWER_EASING}!important}`).join("\n");
-      if (style.textContent !== text) style.textContent = text;
+      const text2 = (getPresentation().drawerSelectors || []).map((selector) => `html[data-bugdone-multica-drawer-open="true"] ${selector}{right:var(--bugdone-multica-drawer-width)!important;max-width:calc(100vw - var(--bugdone-multica-drawer-width))!important;transition:right var(--bugdone-multica-drawer-duration,320ms) ${DRAWER_EASING},max-width var(--bugdone-multica-drawer-duration,320ms) ${DRAWER_EASING}!important}`).join("\n");
+      if (style.textContent !== text2) style.textContent = text2;
     }
     __name(updateStyle, "updateStyle");
     function restorePadding() {
@@ -4266,13 +4685,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   __name(createPageLayout, "createPageLayout");
 
   // src/sites/umeng.js
-  function buildUmengDraft(record, stackMode = "summary", profile = UMENG_PROFILE, language = "zh") {
+  function buildUmengDraft(record, stackMode = "summary", profile2 = UMENG_PROFILE, language = "zh") {
     const localizedRecord = language === "en" ? { ...record, descriptionBlocks: record.descriptionBlocks?.map((block) => ({
       ...block,
       heading: { "应用版本": "App version", "最近发生时间": "Last seen" }[block.heading] || block.heading
     })) } : record;
-    const draft = buildCapturedDraft(localizedRecord, profile, language);
-    const policy = profile.processors?.stack || { maxStacks: 2, maxLines: 40, maxChars: 4e3 };
+    const draft = buildCapturedDraft(localizedRecord, profile2, language);
+    const policy = profile2.processors?.stack || { maxStacks: 2, maxLines: 40, maxChars: 4e3 };
     const behavior = (record.logs || []).filter((log) => log.kind === "behavior" && log.text);
     const stacks = (record.logs || []).filter((log) => log.kind === "stack" && log.text);
     const logText = behavior.map((log) => `${language === "en" ? "Behavior log" : "行为日志"} (${log.id})${language === "en" ? ":" : "："}
@@ -4348,7 +4767,7 @@ ${excerpt}${omitted}`;
     else state.pendingStacks.delete(data.stackMd5);
   }
   __name(attachUmengLogDetail, "attachUmengLogDetail");
-  function applyUmengCapture(state, response, meta, profile = UMENG_PROFILE) {
+  function applyUmengCapture(state, response, meta, profile2 = UMENG_PROFILE) {
     if (typeof response === "string") {
       try {
         response = JSON.parse(response);
@@ -4356,7 +4775,7 @@ ${excerpt}${omitted}`;
         return null;
       }
     }
-    const rule = profile.captures.find((item) => item.id === meta?.ruleId);
+    const rule = profile2.captures.find((item) => item.id === meta?.ruleId);
     const route = umengRoute(meta?.sourceUrl);
     if (!rule || !route) return null;
     const entries2 = extractProfileItems(rule, response);
@@ -4364,15 +4783,15 @@ ${excerpt}${omitted}`;
     const request = meta.request || {};
     const scopeId = String(request.dataSourceId || route.appId);
     if (scopeId !== route.appId) return null;
-    const routeKey = route.errorId ? recordKey({ siteId: profile.id, scopeId, recordId: route.errorId }) : "";
+    const routeKey = route.errorId ? recordKey({ siteId: profile2.id, scopeId, recordId: route.errorId }) : "";
     if (rule.id === "umeng-error-stack") {
       const data = entries2[0].item, key = String(request.key || "");
       if (!routeKey || !key || data.key !== key) return null;
-      const text = [data.originStack && `原始堆栈：
+      const text2 = [data.originStack && `原始堆栈：
 ${data.originStack}`, data.afterStack && `符号化堆栈：
 ${data.afterStack}`].filter(Boolean).join("\n\n");
-      if (!text) return null;
-      const log = { kind: "stack", id: key, text, originStack: data.originStack || "", afterStack: data.afterStack || "" };
+      if (!text2) return null;
+      const log = { kind: "stack", id: key, text: text2, originStack: data.originStack || "", afterStack: data.afterStack || "" };
       if (state.stackOwners.get(key)?.has(routeKey)) addCapturedLog(state, routeKey, log);
       else {
         const pending = state.pendingStacks.get(key) || [];
@@ -4408,7 +4827,7 @@ ${data.afterStack}`].filter(Boolean).join("\n\n");
       const id2 = String(item.id || "");
       if (!/^\d{5,25}$/.test(id2) || rule.id === "umeng-error-detail" && (id2 !== route.errorId || String(request.errorId) !== id2)) continue;
       const sourceUrl = `https://apm.umeng.com/platform/${scopeId}/error_analysis/crash/detail/${id2}`;
-      const record = normalizeCapturedRecord(profile, { ...item, __scopeId: scopeId }, { kind, sourceUrl });
+      const record = normalizeCapturedRecord(profile2, { ...item, __scopeId: scopeId }, { kind, sourceUrl });
       if (!record) continue;
       record.descriptionBlocks = [
         item.appVersion && { heading: "应用版本", text: String(item.appVersion) },
@@ -4499,8 +4918,8 @@ ${data.afterStack}`].filter(Boolean).join("\n\n");
       return Object.fromEntries(rule.requestKeys.filter((key) => Object.hasOwn(parsed, key) && ["string", "number"].includes(typeof parsed[key])).map((key) => [key, parsed[key]]));
     }, "selectRequest");
     const deliver = /* @__PURE__ */ __name((value, rule, request, sourceUrl) => {
-      const text = typeof value === "string" ? value : JSON.stringify(value);
-      if (stopped || typeof text !== "string" || new TextEncoder().encode(text).byteLength > (rule?.maxResponseBytes || 4e6)) return;
+      const text2 = typeof value === "string" ? value : JSON.stringify(value);
+      if (stopped || typeof text2 !== "string" || new TextEncoder().encode(text2).byteLength > (rule?.maxResponseBytes || 4e6)) return;
       collectResponse(value, { ruleId: rule?.id || "", request, sourceUrl });
     }, "deliver");
     const prototype = page.XMLHttpRequest?.prototype;
@@ -4613,10 +5032,10 @@ ${data.afterStack}`].filter(Boolean).join("\n\n");
   __name(normalizeShortcutConfig, "normalizeShortcutConfig");
 
   // src/ui/agent-picker.css
-  var agent_picker_default = '.agent-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden;vertical-align:middle;width:22px;height:22px;border-radius:50%;background:#e6edfc;color:#2d579e;font:600 11px/1 system-ui,sans-serif;white-space:nowrap}\n.agent-avatar.agent-emoji{background:#edf1f7;font-size:15px}\n.agent-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;background:white}\n.agent-label{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.agent-picker,.agent-menu button{display:flex;align-items:center;gap:9px;min-width:0;text-align:left;font-weight:500;color:#273449;background:#fff;width:100%}\n.agent-picker{border:1px solid #dce1ec;padding:9px 12px;border-radius:9px}\n.agent-picker::after{content:"";flex:none;width:7px;height:7px;border:solid #657994;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 3px 0 auto}\n.agent-picker:disabled{opacity:.8;cursor:default}\n.agent-picker:hover,.agent-picker[aria-expanded=true]{background:#f8faff;border-color:#a3b9db}\n.quick-assignee label{margin:0;flex:none;font-size:13px}\n.quick-assignee .agent-picker{max-width:280px;padding:6px 10px;font-size:13px}\n.agent-menu{position:fixed;z-index:2147483647;box-sizing:border-box;padding:5px;background:#fff;border:1px solid #dbe3ed;border-radius:13px;box-shadow:0 10px 32px #13294426,0 2px 6px #1329440d;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}\n.agent-menu button{padding:8px 10px;min-height:38px;font-size:13px;border:none;border-radius:8px}\n.agent-menu button[aria-selected=true]{background:#edf4ff;color:#1b54b7}\n.agent-menu button[aria-selected=true]::after{content:"✓";margin-left:auto;font-weight:600}\n.agent-menu button:hover,.agent-menu button:focus-visible{background:#e9f1fc;outline-offset:-2px;outline-width:2px}\n.board-name{display:inline-flex;align-items:center;gap:5px;max-width:100%}\n.board-name .agent-avatar,.board-event.run>.agent-avatar{width:18px;height:18px;font-size:10px}\n.board-name .agent-emoji,.board-event.run>.agent-emoji{font-size:12px}\n.board-event.run>.agent-avatar{margin-right:6px}\n.board-event.ai .board-line{gap:7px}\n.board-event.ai .board-line strong{overflow-wrap:anywhere}\n.board-event.ai .board-line time{flex:none}\n#panel #board-reply .board-recipient+.agent-picker{flex:1 1 110px;min-width:105px;max-width:240px;padding:5px 8px;font-size:12px;gap:6px;color:#234f88;border-color:#d9e3f3;background-color:#f5f8fe;border-radius:8px}\n#board-reply .agent-avatar{width:20px;height:20px}\n@media(max-width:480px){\n #panel #board-reply .board-recipient+.agent-picker{order:-1;flex-basis:100%;max-width:none}\n}\n';
+  var agent_picker_default = '.agent-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden;vertical-align:middle;width:22px;height:22px;border-radius:50%;background:#e6edfc;color:#2d579e;font:600 11px/1 system-ui,sans-serif;white-space:nowrap}\n.agent-avatar.agent-emoji{background:#edf1f7;font-size:15px}\n.agent-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;background:white}\n.agent-label{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.agent-picker,.agent-menu button{display:flex;align-items:center;gap:9px;min-width:0;text-align:left;font-weight:500;color:#273449;background:#fff;width:100%}\n.agent-picker{border:1px solid #dce1ec;padding:9px 12px;border-radius:9px}\n.agent-picker::after{content:"";flex:none;width:7px;height:7px;border:solid #657994;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 3px 0 auto}\n.agent-picker:disabled{opacity:.8;cursor:default}\n.agent-picker:hover,.agent-picker[aria-expanded=true]{background:#f8faff;border-color:#a3b9db}\n.quick-assignee label{margin:0;flex:none;font-size:13px}\n.quick-assignee .agent-picker{max-width:280px;padding:6px 10px;font-size:13px}\n.agent-menu{position:fixed;z-index:2147483647;box-sizing:border-box;padding:5px;background:#fff;border:1px solid #dbe3ed;border-radius:13px;box-shadow:0 10px 32px #13294426,0 2px 6px #1329440d;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}\n.agent-menu button{padding:8px 10px;min-height:38px;font-size:13px;border:none;border-radius:8px}\n.agent-menu button[aria-selected=true]{background:#edf4ff;color:#1b54b7}\n.agent-menu button[aria-selected=true]::after{content:"✓";margin-left:auto;font-weight:600}\n.agent-menu button:hover,.agent-menu button:focus-visible{background:#e9f1fc;outline-offset:-2px;outline-width:2px}\n.board-name{display:inline-flex;align-items:center;gap:5px;max-width:100%}\n.board-name .agent-avatar,.board-event.run>.agent-avatar{width:18px;height:18px;font-size:10px}\n.board-name .agent-emoji,.board-event.run>.agent-emoji{font-size:12px}\n.board-event.run>.agent-avatar{margin-right:6px}\n.board-event .board-line{gap:7px}\n.board-event .board-line strong{overflow-wrap:anywhere}\n.board-event .board-line time{flex:none}\n#panel #board-reply .board-recipient+.agent-picker{flex:1 1 110px;min-width:105px;max-width:240px;padding:5px 8px;font-size:12px;gap:6px;color:#234f88;border-color:#d9e3f3;background-color:#f5f8fe;border-radius:8px}\n#board-reply .agent-avatar{width:20px;height:20px}\n@media(max-width:480px){\n #panel #board-reply .board-recipient+.agent-picker{order:-1;flex-basis:100%;max-width:none}\n}\n';
 
   // src/ui/board.css
-  var board_default = "#panel:has(#view-processing:not([hidden]))>.content{overflow:hidden;padding:0}\n#panel:has(#view-processing:not([hidden]))>footer{display:none}\n#view-processing,#board-detail,#board-list{height:100%;min-height:0}\n#view-processing{font-size:13px;overflow-wrap:anywhere}\n#board-list,#board-timeline{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:18px 22px}\n#board-badge,.board-unread{border-radius:12px;background:#2563eb;color:white;padding:1px 6px;font-size:11px;font-weight:600}\n.board-bar,.board-line,#board-filters,.board-files{display:flex;align-items:center;gap:10px;min-width:0}\n.board-bar{justify-content:space-between;color:#66758b;font-size:12px}\n#processing-site{max-width:50%;width:auto;min-width:0;font-size:13px;font-weight:600;padding-block:8px;text-overflow:ellipsis}\n#processing-count{margin-left:auto}\n#view-processing .text-button{font-size:12px;line-height:1.6;padding:2px 0;white-space:nowrap}\n#board-filters{margin:16px 0 14px;gap:4px;flex-wrap:wrap}\n.board-filter{background:transparent;color:#64748b;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:500}\n.board-filter:hover{background:#edf1f8}\n.board-filter[aria-pressed=true]{background:#e2ebff;color:#184fc4;font-weight:650}\n#processing-list,#board-timeline{display:flex;flex-direction:column;gap:12px}\n.board-card,.board-event,.board-heading{flex:none;min-width:0;position:relative;background:white;border:1px solid #e1e7f0;border-radius:13px;padding:14px 16px;box-shadow:0 2px 3px #20345504}\n.board-card{padding:0;cursor:pointer}\n.board-card:hover{border-color:#b1c8ef;box-shadow:0 3px 12px #20345509}\n.board-open,.board-open:hover{display:block;width:100%;text-align:left;background:transparent;padding:14px 16px 8px;color:#21314a;border:none;font-weight:400}\n.board-open .board-line{padding-right:28px}\n.board-id,#board-number{font-size:12px;color:#485d78;font-weight:650;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.board-chip{line-height:1.6;white-space:nowrap;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;color:#93500a;background:#fff3df}\n.board-chip.running{color:#2358c9;background:#eaf1ff}\n.board-chip.done{color:#087357;background:#e5f7ef}\n.board-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:8px 0 4px;font-size:14px;font-weight:650}\n.board-summary,.board-name,.board-meta>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.board-summary{display:block;color:#596a81;font-size:12px}\n.board-meta{padding:0 16px 13px;font-size:11px;color:#74839a;gap:12px}\n.board-meta time{margin-left:auto;flex:none}\n.board-link{color:#3564ac;display:block;text-decoration:none}\n.board-link:hover{text-decoration:underline}\n.board-more{position:absolute;right:10px;top:10px}\n.board-more summary{list-style:none;padding:4px 7px;cursor:pointer;color:#718096}\n.board-more summary::-webkit-details-marker{display:none}\n.board-remove{position:absolute;right:0;white-space:nowrap;color:#b91c1c;background:white;box-shadow:0 4px 18px #0f172a22;border-color:#e2e8f0;font-size:12px;z-index:1}\n.board-remove:hover{background:#fff1f2}\n#board-detail{display:flex;flex-direction:column}\n#board-detail>.board-bar{padding:12px 22px;background:white;border-bottom:1px solid #e4eaf2}\n#board-timeline{flex:1;min-height:0}\n.board-heading h3{font-size:16px;color:#172940;line-height:1.5;margin:0 0 10px}\n.board-heading .board-line{font-size:12px;color:#62728b;flex-wrap:wrap;margin-top:7px;gap:7px 12px}\n.board-heading .board-fold{border-top:1px solid #eef1f6;padding-top:10px}\n.board-caption{font-size:12px;color:#5e6c83}\n.board-event.run{background:#f0f5ff;border-color:#dbe7fc;font-size:12px;color:#385481}\n.board-event.human{margin-left:8%;background:#f0f9f7;border-color:#d8ece7}\n.board-event.ai{margin-right:8%}\n.board-event time,.board-note{color:#64748b;font-size:11px}\n.board-event>time,.board-event>.board-clock:not(:empty){margin-left:10px}\n.board-event>time{white-space:nowrap}\n.board-event.run:has(details[open]) .board-latest{display:none}\n.board-event .board-line button{margin-left:auto}\n.board-event blockquote{border-left:2px solid #bac7dd;color:#64748b;padding-left:10px;margin:8px 0;font-size:12px}\n.board-body,.board-error,.board-latest{white-space:pre-wrap;line-height:1.7;margin-top:7px}\n.board-error{color:#b91c1c}\n.board-fold{margin-top:10px}\n.board-fold summary{cursor:pointer;font-size:12px;color:#3e5c8d;font-weight:500}\n.board-step{margin-top:8px;padding-left:10px;border-left:2px solid #c1d4f5}\n.board-step time{display:block}\n#board-reply{flex:none;background:white;border-top:1px solid #dfe6ef;padding:12px 18px 14px;max-height:45%;overflow:auto}\n#board-reply textarea{display:block;min-height:58px;max-height:22vh;padding:8px 12px;line-height:1.55;margin:0 0 10px}\n#board-reply .board-note,.board-files{margin-bottom:8px}\n.board-files{flex-wrap:wrap;gap:4px}\n.board-files button{white-space:normal;text-align:left;overflow-wrap:anywhere;background:#edf3ff!important;padding:3px 8px!important;max-width:100%}\n#board-reply .board-line{gap:8px;flex-wrap:wrap}\n#board-reply .board-send{margin-left:auto}\n#board-reply .board-quote{width:82px;padding:5px 3px;font-size:12px;border:none;color:#2563eb;cursor:pointer;background:white;appearance:auto}\n.board-send,.board-steer{font-size:12px;padding:7px 11px;border-radius:8px;white-space:nowrap}\n.board-steer{background:#eaf1ff;color:#2358c9}\n.board-steer:hover{background:#dbe7ff}\n#view-processing button:disabled{cursor:default}\n@media(max-width:480px){\n #board-list,#board-timeline,#board-reply,#board-detail>.board-bar{padding:12px}\n .board-filter{padding:5px 6px}\n #processing-count{font-size:10px}\n .board-meta time{flex:0 1 auto}\n #board-reply .board-send{margin-left:0}\n #board-reply .board-steer[hidden]+.board-send{margin-left:auto}\n #board-reply .board-line{gap:5px}\n .board-steer{margin-left:auto}\n .board-send,.board-steer{padding:6px 8px}\n}\n.board-markdown{white-space:normal;line-height:1.7;color:#25374e;overflow-wrap:anywhere}\n.board-markdown :is(h1,h2,h3,h4,h5,h6){font-size:14px;line-height:1.5;color:#182e49;font-weight:650;margin:14px 0 6px}\n.board-markdown h1{font-size:17px}\n.board-markdown h2{font-size:15px}\n.board-markdown :is(p,ul,ol,blockquote,pre,.markdown-table){margin:8px 0}\n.board-markdown :is(ul,ol){padding-left:1.55em}\n.board-markdown li+li{margin-top:3px}\n.board-markdown li :is(ul,ol){margin:3px 0}\n.board-markdown .markdown-task{list-style:none;margin-left:-1.4em}\n.board-markdown a{color:#1d5fc4;text-decoration:underline;text-underline-offset:2px}\n.board-markdown blockquote{border-left:3px solid #9cbaeb;padding:6px 10px;background:#f5f8fe;color:#485d78;font-size:inherit}\n.board-markdown hr{margin:12px 0;border:0;border-top:1px solid #dfe6f1}\n.board-markdown code{font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:2px 4px;border-radius:4px;background:#eaf0f8;color:#234f88}\n.board-markdown pre,.board-markdown .markdown-table{overflow-x:auto;max-width:100%;scrollbar-width:thin}\n.board-markdown pre{background:#19273b;color:#e6effc;padding:11px 13px;border-radius:8px;white-space:pre;tab-size:2}\n.board-markdown pre code{color:inherit;background:none;padding:0}\n.board-markdown table{width:100%;border-collapse:collapse;font-size:12px}\n.board-markdown :is(th,td){min-width:5em;border:1px solid #dbe3ee;padding:5px 8px;text-align:left}\n.board-markdown th{background:#eff4fb;font-weight:600}\n.board-markdown :is(td,th) code{white-space:nowrap}\n.board-markdown>:first-child,.board-markdown blockquote>:first-child{margin-top:0}\n.board-markdown>:last-child,.board-markdown blockquote>:last-child{margin-bottom:0}\n";
+  var board_default = '#panel:has(#view-processing:not([hidden]))>.content{overflow:hidden;padding:0}\n#panel:has(#view-processing:not([hidden]))>footer{display:none}\n#view-processing,#board-detail,#board-list{height:100%;min-height:0}\n#view-processing{font-size:13px;overflow-wrap:anywhere}\n#board-list,#board-timeline{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:18px 22px}\n#board-badge,.board-unread{border-radius:12px;background:#2563eb;color:white;padding:1px 6px;font-size:11px;font-weight:600}\n.board-bar,.board-line,#board-filters,.board-files{display:flex;align-items:center;gap:10px;min-width:0}\n.board-bar{justify-content:space-between;color:#66758b;font-size:12px}\n#processing-site{max-width:50%;width:auto;min-width:0;font-size:13px;font-weight:600;padding-block:8px;text-overflow:ellipsis}\n#processing-count{margin-left:auto}\n#view-processing .text-button{font-size:12px;line-height:1.6;padding:2px 0;white-space:nowrap}\n#board-filters{margin:16px 0 14px;gap:4px;flex-wrap:wrap}\n.board-filter{background:transparent;color:#64748b;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:500}\n.board-filter:hover{background:#edf1f8}\n.board-filter[aria-pressed=true]{background:#e2ebff;color:#184fc4;font-weight:650}\n#processing-list,#board-timeline{display:flex;flex-direction:column;gap:12px}\n.board-card,.board-event,.board-heading{flex:none;min-width:0;position:relative;background:white;border:1px solid #e1e7f0;border-radius:13px;padding:14px 16px;box-shadow:0 2px 3px #20345504}\n.board-card{padding:0;cursor:pointer}\n.board-card:hover{border-color:#b1c8ef;box-shadow:0 3px 12px #20345509}\n.board-open,.board-open:hover{display:block;width:100%;text-align:left;background:transparent;padding:14px 16px 8px;color:#21314a;border:none;font-weight:400}\n.board-open .board-line{padding-right:28px}\n.board-id,#board-number{font-size:12px;color:#485d78;font-weight:650;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.board-chip{line-height:1.6;white-space:nowrap;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;color:#93500a;background:#fff3df}\n.board-chip.running{color:#2358c9;background:#eaf1ff}\n@keyframes board-spin{to{transform:rotate(360deg)}}\n.board-running{white-space:nowrap}\n.board-running::before{content:"";display:inline-block;vertical-align:-.08em;width:.94em;height:.94em;margin-right:5px;border:1.6px solid currentColor;border-right-color:transparent;border-radius:50%;animation:board-spin .85s linear infinite}\n@media(prefers-reduced-motion:reduce){.board-running::before{animation:none}}\n.board-chip.done{color:#087357;background:#e5f7ef}\n.board-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:8px 0 4px;font-size:14px;font-weight:650}\n.board-summary,.board-name,.board-meta>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.board-summary{display:block;color:#596a81;font-size:12px}\n.board-meta{padding:0 16px 13px;font-size:11px;color:#74839a;gap:12px}\n.board-meta time{margin-left:auto;flex:none}\n.board-link{color:#3564ac;display:block;text-decoration:none}\n.board-link:hover{text-decoration:underline}\n.board-more{position:absolute;right:10px;top:10px}\n.board-more summary{list-style:none;padding:4px 7px;cursor:pointer;color:#718096}\n.board-more summary::-webkit-details-marker{display:none}\n.board-remove{position:absolute;right:0;white-space:nowrap;color:#b91c1c;background:white;box-shadow:0 4px 18px #0f172a22;border-color:#e2e8f0;font-size:12px;z-index:1}\n.board-remove:hover{background:#fff1f2}\n#board-detail{display:flex;flex-direction:column}\n#board-detail>.board-bar{padding:12px 22px;background:white;border-bottom:1px solid #e4eaf2}\n#board-timeline{flex:1;min-height:0}\n.board-heading h3{font-size:16px;color:#172940;line-height:1.5;margin:0 0 10px}\n.board-heading .board-line{font-size:12px;color:#62728b;flex-wrap:wrap;margin-top:7px;gap:7px 12px}\n.board-heading .board-fold{border-top:1px solid #eef1f6;padding-top:10px}\n.board-caption{font-size:12px;color:#5e6c83}\n.board-event.run{background:#f0f5ff;border-color:#dbe7fc;font-size:12px;color:#385481}\n.board-event.human{margin-left:8%;background:#f0f9f7;border-color:#d8ece7}\n.board-event.ai{margin-right:8%}\n.board-event time,.board-note{color:#64748b;font-size:11px}\n.board-event>time,.board-event>.board-clock:not(:empty){margin-left:10px}\n.board-event>time{white-space:nowrap}\n.board-event.run:has(details[open]) .board-latest{display:none}\n.board-event .board-line button{margin-left:auto}\n.board-event blockquote{border-left:2px solid #bac7dd;color:#64748b;padding-left:10px;margin:8px 0;font-size:12px}\n.board-body,.board-error,.board-latest{white-space:pre-wrap;line-height:1.7;margin-top:7px}\n.board-error{color:#b91c1c}\n.board-fold{margin-top:10px}\n.board-fold summary{cursor:pointer;font-size:12px;color:#3e5c8d;font-weight:500}\n.board-step{margin-top:8px;padding-left:10px;border-left:2px solid #c1d4f5}\n.board-work{font-size:12px;color:#59708b;margin:8px 0}\n.board-work>.board-fold,.run>.board-fold{margin:0}\n.board-work:has(details[open]) .board-latest{display:none}\n.board-fold .work-summary,.board-step>summary{cursor:pointer;display:flex;align-items:center;gap:6px;line-height:1.6;list-style:none}\n.board-fold .work-summary{flex-wrap:wrap;color:#586d88;font-weight:500}\n.work-summary::-webkit-details-marker,.board-step>summary::-webkit-details-marker{display:none}\n.work-summary::after,.board-step>summary::before{content:"";display:inline-block;flex:none;width:6px;height:6px;transform:rotate(-45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;margin:0 3px}\ndetails[open]>.work-summary::after,.board-step[open]>summary::before{transform:rotate(45deg)}\n.work-count{color:#3860a4}\n.work-summary .board-clock:empty{display:none}\n.board-step>summary{color:#365485}\n.board-step .step-title{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}\n.board-step time{white-space:nowrap;margin-left:auto}\n.step-label{display:block;margin:7px 0 3px;color:#546982;font-weight:500}\n.step-code{margin:4px 0 8px;padding:9px 11px;background:#19273b;color:#e6effc;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;overscroll-behavior:contain;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}\n#board-activity{font-weight:600}\n.activity-filters{display:flex;gap:3px;width:fit-content;padding:3px;background:#e9eef6;border-radius:9px;position:sticky;top:0;z-index:1}\n.activity-filters button{font-size:12px;border:none;background:transparent;color:#546982;padding:5px 10px;white-space:nowrap;border-radius:7px}\n.activity-filters button[aria-pressed=true]{background:white;color:#194bad;box-shadow:0 1px 3px #21314a16}\n.activity-line{display:flex;align-items:flex-start;gap:7px;padding:2px 5px;color:#526580;font-size:12px;line-height:1.7}\n.activity-line strong{font-weight:600;color:#304763}\n.activity-line time{flex:none;white-space:nowrap;color:#6d7e94;font-size:11px;margin-left:auto}\n.activity-line .agent-avatar{width:19px;height:19px;font-size:11px}\n.activity-body{min-width:0}\n.activity-handoff{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}\n.activity-body .board-fold{margin-top:3px}\n.activity-body .board-body{background:white;padding:8px 12px;border-radius:8px}\n#board-reply{flex:none;background:white;border-top:1px solid #dfe6ef;padding:12px 18px 14px;max-height:45%;overflow:auto}\n#board-reply textarea{display:block;min-height:58px;max-height:22vh;padding:8px 12px;line-height:1.55;margin:0 0 10px}\n#board-reply .board-note,.board-files{margin-bottom:8px}\n.board-files{flex-wrap:wrap;gap:4px}\n.board-file{display:inline-flex;align-items:center;max-width:100%;background:#edf3ff;border-radius:8px}\n.board-file-preview{min-width:0;overflow-wrap:anywhere;color:#2358c9}\n.board-file-remove{flex:none;color:#506683}\n.board-files button{white-space:normal;text-align:left;overflow-wrap:anywhere;background:#edf3ff!important;padding:3px 8px!important;max-width:100%}\n#board-reply .board-line{gap:8px;flex-wrap:wrap}\n#board-reply .board-send{margin-left:auto}\n#panel #board-reply select.board-quote{width:46px;padding:5px 0;font-size:12px;border:none;color:#2563eb;cursor:pointer;background:white;appearance:none;-webkit-appearance:none;text-align:center}\n.board-send,.board-steer{font-size:12px;padding:7px 11px;border-radius:8px;white-space:nowrap}\n.board-steer{background:#eaf1ff;color:#2358c9}\n.board-steer:hover{background:#dbe7ff}\n#view-processing button:disabled{cursor:default}\n@media(max-width:480px){\n #board-list,#board-timeline,#board-reply,#board-detail>.board-bar{padding:12px}\n .board-filter{padding:5px 6px}\n #processing-count{font-size:10px}\n .board-meta time{flex:0 1 auto}\n #board-reply .board-send{margin-left:0}\n #board-reply .board-steer[hidden]+.board-send{margin-left:auto}\n #board-reply .board-line{gap:5px}\n .board-steer{margin-left:auto}\n .board-send,.board-steer{padding:6px 8px}\n}\n.board-markdown{white-space:normal;line-height:1.7;color:#25374e;overflow-wrap:anywhere}\n.board-markdown :is(h1,h2,h3,h4,h5,h6){font-size:14px;line-height:1.5;color:#182e49;font-weight:650;margin:14px 0 6px}\n.board-markdown h1{font-size:17px}\n.board-markdown h2{font-size:15px}\n.board-markdown :is(p,ul,ol,blockquote,pre,.markdown-table){margin:8px 0}\n.board-markdown :is(ul,ol){padding-left:1.55em}\n.board-markdown li+li{margin-top:3px}\n.board-markdown li :is(ul,ol){margin:3px 0}\n.board-markdown .markdown-task{list-style:none;margin-left:-1.4em}\n.board-markdown a{color:#1d5fc4;text-decoration:underline;text-underline-offset:2px}\n.board-markdown blockquote{border-left:3px solid #9cbaeb;padding:6px 10px;background:#f5f8fe;color:#485d78;font-size:inherit}\n.board-markdown hr{margin:12px 0;border:0;border-top:1px solid #dfe6f1}\n.board-markdown code{font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:2px 4px;border-radius:4px;background:#eaf0f8;color:#234f88}\n.board-markdown pre,.board-markdown .markdown-table{overflow-x:auto;max-width:100%;scrollbar-width:thin}\n.board-markdown pre{background:#19273b;color:#e6effc;padding:11px 13px;border-radius:8px;white-space:pre;tab-size:2}\n.board-markdown pre code{color:inherit;background:none;padding:0}\n.board-markdown table{width:100%;border-collapse:collapse;font-size:12px}\n.board-markdown :is(th,td){min-width:5em;border:1px solid #dbe3ee;padding:5px 8px;text-align:left}\n.board-markdown th{background:#eff4fb;font-weight:600}\n.board-markdown :is(td,th) code{white-space:nowrap}\n.board-markdown>:first-child,.board-markdown blockquote>:first-child{margin-top:0}\n.board-markdown>:last-child,.board-markdown blockquote>:last-child{margin-bottom:0}\n';
 
   // src/ui/styles.css
   var styles_default = `:host{all:initial;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#243247;font-size:14px;line-height:1.5;color-scheme:light}
@@ -4687,7 +5106,7 @@ footer{flex:none;padding:12px 24px;background:#fff;border-top:1px solid #e7eaf1}
 `;
 
   // src/ui/panel.html
-  var panel_default = '<button id="launch" aria-expanded="false" aria-controls="panel"><img src="/Templates/Default/Images/ai.webp" alt=""><span class="launch-text">Multica-AI · 未配置</span><span id="board-badge" hidden data-i18n-ignore></span><span class="status-dot" aria-hidden="true"></span></button>\n      <section id="panel" role="dialog" aria-label="Issues处理工作台" hidden>\n        <header><div class="brand"><img class="brand-icon" src="/Templates/Default/Images/ai.webp" alt=""><div><h2>Multica-AI</h2><small>Issues处理工作台</small></div></div><div class="header-actions"><button id="open-multica" class="text-button">打开 Multica</button><button id="refresh-connection" data-action class="icon-button" title="刷新连接" aria-label="刷新连接">↻</button><button id="close" class="icon-button" aria-label="关闭面板">×</button></div></header>\n        <nav class="tabs" role="tablist" aria-label="工作台栏目">\n          <button id="tab-bug" role="tab" data-tab="bug" aria-selected="true" aria-controls="view-bug">信息捕获</button>\n          <button id="tab-multica" role="tab" data-tab="multica" aria-selected="false" aria-controls="view-multica" tabindex="-1">AI任务创建</button>\n          <button id="tab-processing" role="tab" data-tab="processing" aria-selected="false" aria-controls="view-processing" tabindex="-1">AI 任务看板</button>\n          <button id="tab-settings" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" tabindex="-1">设置</button>\n          <button id="tab-profiles" role="tab" data-tab="profiles" aria-selected="false" aria-controls="view-profiles" tabindex="-1">站点配置</button>\n        </nav>\n        <div class="content">\n          <section id="view-bug" role="tabpanel" aria-labelledby="tab-bug"><p id="capture-paused" class="hint" hidden>自动捕获已暂停，已有内容与草稿仍保留，可继续手动填写或在捕获设置中恢复。</p>\n            <div id="generic-capture" hidden>\n              <div class="section-intro"><div><div class="eyebrow">SOURCE CAPTURE</div><h3 id="capture-heading">信息捕获</h3></div><span id="capture-state" class="badge">待捕获</span></div>\n              <p id="capture-help" class="hint"></p>\n              <div id="umeng-selector" class="card" hidden><label for="capture-record">选择崩溃记录</label><select id="capture-record"></select><p id="capture-coverage" class="hint"></p></div>\n              <div id="umeng-stack-options" class="card" hidden><div class="attachment-mode"><strong>堆栈 TXT 版本</strong><div class="segmented" role="group" aria-label="堆栈 TXT 版本"><button id="umeng-stack-summary" type="button" aria-pressed="true" data-action>精简版</button><button id="umeng-stack-full" type="button" aria-pressed="false" data-action>完整版</button></div></div><p class="hint">精简版优先保留符号化堆栈，最多两种堆栈、每种前 40 行；完整版会上传捕获到的全部堆栈。</p></div>\n              <div id="manual-selector" class="card" hidden><p class="hint">先在网页中选中需要的可见文字，再点击捕获。仅在点击时读取选区，不监听接口或复制整页。</p><div class="row"><button id="capture-selection" type="button">捕获所选文字</button></div></div>\n              <div class="card"><div class="field"><div class="label-row"><label for="capture-title">任务标题草稿</label><button id="reset-page-capture" type="button" class="text-button" hidden>按当前页面重新生成</button></div><input id="capture-title" placeholder="可直接填写，也可选择记录或捕获网页文字"></div><div class="field"><label for="capture-description">任务描述草稿</label><textarea id="capture-description" rows="15" placeholder="可直接填写任务描述；没有关联问题也能进入下一步。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="capture-attachments" class="attachment-list"></div></div></div>\n            </div>\n            <div id="bugdone-capture">\n            <div class="section-intro"><div><div class="eyebrow">BUG CONTEXT</div><h3>确认问题与上下文</h3></div><span id="bug-state" class="badge">等待详情</span></div>\n            <p id="count">等待捕获 · 请打开一个 Bug 的详情</p>\n            <div class="card"><label for="bug">选择 Bug</label><select id="bug" aria-describedby="warning"></select><p id="warning">打开 Bug 详情后，内容会自动同步到这里。</p></div>\n            <div class="card"><div class="attachment-mode"><strong>截图上传版本</strong><div class="segmented" role="group" aria-label="截图上传版本"><button id="bug-image-compressed" type="button" aria-pressed="true" data-action>压缩版</button><button id="bug-image-original" type="button" aria-pressed="false" data-action>原图</button></div></div><p class="hint">压缩版最长边不超过 2200 像素；点击下一步时生成并预览实际要上传的文件。无法压缩时请切换原图。</p></div>\n            <div class="card">\n              <div class="field"><label for="title">任务标题</label><input id="title" placeholder="可直接填写，或捕获 Bug 后自动填入"><p class="hint">已生成 [BugDone] #编号 和末尾查重标记；点击下一步后可编辑，提交时不会改写。</p></div>\n              <div class="field"><label for="share-url">只读分享链接</label><input id="share-url" readonly placeholder="捕获项目 ID 和 Bug ID 后生成"><p class="hint">采用 BugDone 原生分享地址规则，已同步到下方预览。</p></div>\n              <div class="field"><div class="label-row"><label for="description">提交内容预览（可编辑）</label><button id="restore" class="text-button">重新生成</button></div><textarea id="description" rows="13" placeholder="可直接填写任务内容；捕获详情后也会自动生成。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="bug-attachments" class="attachment-list"></div></div>\n            </div>\n            <details class="card"><summary>手动导入 BugDone 响应</summary><p class="hint">自动捕获不可用时，可导入列表或详情接口的响应。</p><textarea id="json" rows="6" aria-label="BugDone 响应 JSON" placeholder="粘贴 Result / ReturnObj 格式 JSON，不要粘贴请求头或 Cookie"></textarea><div class="row"><button id="import" data-action class="secondary">导入响应</button></div></details>\n            </div>\n          </section>\n          <section id="view-multica" role="tabpanel" aria-labelledby="tab-multica" hidden>\n            <div class="card quick-card"><div class="quick-head"><strong>快速创建</strong><button id="new-blank-task" type="button" class="text-button">新建空白任务</button></div><div class="quick-body"><input id="task-title" class="task-title" aria-label="任务标题" placeholder="任务标题"><textarea id="task-description" class="task-description" rows="7" aria-label="任务描述" placeholder="添加描述..."></textarea><div class="quick-source"><strong>🔗 当前浏览页面</strong><span id="task-source">来源将随任务保存</span></div><p id="task-attachment-mode" class="hint" hidden></p><div id="selected-attachments" class="attachment-list" aria-live="polite"></div><details id="source-attachments" class="field" hidden><summary>来源附件 · 查看或手动添加</summary><div id="available-source-attachments" class="attachment-list"></div></details><div class="quick-assignee"><label for="agent">处理智能体</label><select id="agent" aria-label="处理智能体"><option value="">选择智能体</option></select></div><div class="quick-options"><select id="task-status" aria-label="任务状态"><option value="todo">◯ 待办</option><option value="backlog">待整理</option><option value="in_progress">进行中</option><option value="in_review">待审核</option><option value="done">已完成</option><option value="blocked">已阻塞</option></select><select id="task-priority" aria-label="优先级"><option value="none">－ 无优先级</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="urgent">紧急</option></select><select id="task-project" aria-label="项目"><option value="">无项目</option></select><button id="task-more" class="secondary more-button" type="button" aria-label="更多选项">•••</button></div><details id="task-extras" class="quick-dates"><summary>更多选项</summary><div class="task-grid"><div class="field"><label for="task-label">标签</label><select id="task-label"><option value="">无标签</option></select></div><div class="field"><label for="task-start">开始日期</label><input id="task-start" type="date"></div><div class="field"><label for="task-due">截止日期</label><input id="task-due" type="date"></div></div></details></div><div class="quick-foot"><button id="task-attachments" class="text-button" type="button" title="添加本地附件" aria-label="添加本地附件">📎</button><input id="attachment-picker" type="file" multiple hidden><label><input id="agent-task" type="checkbox" checked>智能体任务</label><label><input id="continue-create" type="checkbox">继续创建</label><button id="submit" data-action class="submit">创建任务 ↵</button></div></div>\n          </section>\n          <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>\n            <div class="section-intro settings-heading"><div><div class="eyebrow">PREFERENCES</div><h3>设置</h3><small id="settings-save-state" role="status" aria-live="polite">更改会自动保存</small></div><button id="reset-preferences" class="secondary" type="button" data-action>恢复偏好默认值</button></div>\n            <div class="card settings-category"><div class="settings-group"><h4>基础配置</h4><div class="field"><label for="api">API 服务根地址</label><select id="api"></select><p class="hint">选择官方服务，或添加你自己的 Multica 服务。</p><div id="custom-server-panel" class="custom-server-panel" hidden><label for="custom-api">添加自建服务器</label><div class="inline-control"><input id="custom-api" type="url" placeholder="https://your-multica.example"><button id="add-api" class="secondary">添加</button></div></div></div><div class="field"><label for="token">访问令牌（API Token）</label><input id="token" type="password" autocomplete="off"><p class="hint">用于连接 Multica，自动保存到脚本存储；修改后点击手动连接验证。</p></div><div class="row"><button id="connect" data-action>手动连接 / 刷新</button></div><p class="hint">自建服务器还需允许油猴或 Mac App 网络桥访问。</p></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>任务默认配置</h4><div class="field"><label for="workspace">默认工作区</label><select id="workspace"><option value="">请先连接</option></select><p class="hint">新任务使用这个工作区，可随时切换。</p></div><div class="field"><label for="default-project">默认项目</label><select id="default-project"><option value="">请先连接</option></select><p class="hint">预先填入任务创建页，提交前仍可修改。</p></div><div class="field"><label for="default-agent">默认处理智能体</label><select id="default-agent"><option value="">请先连接</option></select><p class="hint">新任务默认指派给这位智能体。</p></div><div class="field"><label for="default-label">默认标签</label><select id="default-label"><option value="">不指定标签</option></select><p class="hint">新任务默认使用的标签，可留空。</p></div></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>捕获设置</h4>\n<div class="setting-row"><div class="setting-copy"><strong>启用信息捕获</strong><small>暂停自动捕获，保留已有内容与草稿；不改变各站点的启停状态。</small></div><label class="switch setting-control" aria-label="启用信息捕获"><input id="capture-enabled" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n<div class="capture-sites-heading"><strong>站点捕获</strong><p class="hint">与站点配置中的开关共用状态；关闭总开关时，下面的站点不会自动捕获。</p></div><div id="capture-sites"></div>\n<div class="setting-row"><div class="setting-copy"><strong>图片默认版本</strong><small>后续捕获默认使用的图片版本，单次任务仍可切换。</small></div><div class="setting-control segmented" role="group" aria-label="图片默认版本"><button id="capture-image-compressed" type="button">压缩图</button><button id="capture-image-original" type="button">原图</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>日志默认版本</strong><small>后续捕获默认使用的日志版本；仅对支持日志精简的来源生效。</small></div><div class="setting-control segmented" role="group" aria-label="日志默认版本"><button id="capture-log-summary" type="button">精简版</button><button id="capture-log-full" type="button">完整版</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>自动带入捕获附件</strong><small>新草稿自动关联捕获的附件；关闭后仍可在任务页预览并手动添加，已有任务草稿不变。</small></div><label class="switch setting-control" aria-label="自动带入捕获附件"><input id="capture-auto-attachments" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n</div></div><div class="card settings-category"><div class="settings-group"><h4>UI 设置</h4><div class="setting-row"><div class="setting-copy"><strong>语言/Language</strong><small>选择工作台界面语言，立即生效。</small></div><div class="setting-control"><select id="language" aria-label="语言/Language"><option value="en">English</option><option value="zh">中文</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>入口显示范围</strong><small>隐藏入口时，仍可用快捷键或油猴菜单打开工作台。</small></div><div class="setting-control"><select id="entry-visibility" aria-label="入口显示范围"><option value="configured">仅匹配配置的页面（默认）</option><option value="all">所有 HTTPS 网页</option><option value="shortcut">仅快捷键或菜单打开</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>打开／关闭任务面板快捷键</strong><small id="shortcut-description">在当前网页按快捷键打开或关闭面板</small></div><div class="setting-control shortcut-control"><input id="shortcut" type="text" readonly aria-label="当前任务面板快捷键"><button id="edit-shortcut" class="secondary" type="button">修改</button><button id="reset-shortcut" class="secondary" type="button">恢复默认</button></div></div><div class="setting-row"><div class="setting-copy"><strong>主面板显示样式</strong><small>选择工作台以侧边栏或浮窗方式显示</small></div><div class="setting-control segmented" role="group" aria-label="主面板显示样式"><button id="mode-sidebar" type="button" aria-pressed="false">侧边栏</button><button id="mode-floating" type="button" aria-pressed="true">浮窗</button></div></div><div class="setting-row"><div class="setting-copy"><strong>显示抽屉把手</strong><small>仅侧边栏模式生效。打开面板后显示边缘把手，点击可收起或展开。</small></div><label class="switch setting-control" aria-label="显示抽屉把手"><input type="checkbox" id="show-drawer-handle"><span class="switch-track" aria-hidden="true"></span></label></div><div class="setting-row"><div class="setting-copy"><strong>隐藏 BugDone 原有 AI 按钮</strong><small>隐藏页面内置的 AI 入口（openIntelligentTracking）</small></div><label class="switch setting-control" aria-label="隐藏 BugDone 原有 AI 按钮"><input type="checkbox" id="hide-native-ai"><span class="switch-track" aria-hidden="true"></span></label></div></div></div>\n            <p class="version"><span>Issues → Multica · v${SCRIPT_VERSION}</span><a class="repository-link" href="https://github.com/bosong/site-multica-bridge" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看项目" aria-label="在 GitHub 查看 Site Multica Bridge 仓库"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.558 21.923c.563.104.768-.244.768-.542 0-.267-.01-.974-.015-1.913-3.13.68-3.79-1.51-3.79-1.51-.512-1.3-1.25-1.646-1.25-1.646-1.022-.699.078-.685.078-.685 1.13.08 1.725 1.16 1.725 1.16 1.005 1.723 2.637 1.225 3.28.937.102-.728.394-1.225.715-1.507-2.498-.284-5.124-1.25-5.124-5.564 0-1.229.44-2.234 1.159-3.021-.116-.285-.502-1.43.11-2.98 0 0 .944-.302 3.094 1.154A10.79 10.79 0 0 1 12 6.177c.956.005 1.918.13 2.817.38 2.15-1.457 3.092-1.154 3.092-1.154.614 1.55.228 2.695.112 2.98.721.787 1.158 1.792 1.158 3.021 0 4.326-2.63 5.277-5.137 5.556.404.35.765 1.043.765 2.1 0 1.516-.014 2.74-.014 3.112 0 .3.203.65.774.54A11.25 11.25 0 0 0 12 .75Z"/></svg></a></p>\n          </section>\n          <section id="view-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>\n            <div class="section-intro"><div><div class="eyebrow">SOURCE CONFIGURATION</div><h3>站点配置</h3></div></div>\n            <p class="hint profile-intro">用于定义目标网站、适用页面和信息捕获规则，将捕获结果整理为 AI 任务的标题、内容和附件。内置配置可直接使用或调整；新增网站请先选择“新建配置”，再使用模板。</p>\n            <div class="card"><div class="settings-group"><h4>内置站点配置</h4><div class="builtin-grid"><div class="builtin-card"><button id="open-github-profile" type="button" class="builtin-open"><strong>GitHub Issues</strong><small>github.com</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用GitHub Issues站点"><input type="checkbox" id="builtin-enable-github"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-bugdone-profile" type="button" class="builtin-open"><strong>BugDone</strong><small>www.bugdone.cn</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用BugDone站点"><input type="checkbox" id="builtin-enable-bugdone"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-umeng-profile" type="button" class="builtin-open"><strong>友盟 APM</strong><small>apm.umeng.com</small><span id="umeng-profile-state">内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用友盟 APM站点"><input type="checkbox" id="builtin-enable-umeng"><span class="switch-track" aria-hidden="true"></span></label></div></div><p class="hint">导入声明式 JSON 配置，可为 HTTPS 网站指定列表页、详情页、接口和字段映射。配置不会执行网页脚本；保存后当前页面立即应用；其他已打开页面需刷新。</p><div class="field"><label for="profile-list">站点配置</label><select id="profile-list"></select><p class="hint">内置配置也可调整；删除内置覆盖会恢复默认。来源身份与查重键保持稳定，自定义配置保存后手动启用。</p></div><div class="field"><label for="profile-label-mode">此站点的默认标签</label><select id="profile-label-mode"><option value="inherit">继承全局默认标签</option><option value="none">不指定标签</option><option value="fixed">指定标签（绑定当前服务和工作区）</option></select><select id="profile-label-value" hidden aria-label="站点指定标签"></select><p class="hint">进入任务创建页时应用；用户最后的选择优先。指定标签不会跨工作区使用。修改后点击校验并保存。</p></div><div class="field"><div class="profile-json-heading"><label for="profile-json">配置 JSON</label><div class="profile-template-actions"><select id="profile-template-mode" disabled aria-label="新建配置模板类型"><option value="api">接口捕获模板</option><option value="text">文本捕获模板</option><option value="blank">空白填写模板</option></select><button id="use-profile-template" disabled type="button" class="secondary">使用合成模板新建</button></div></div><textarea id="profile-json" rows="8" placeholder="粘贴符合 schemaVersion: 2 的站点配置，不要包含 Token、Cookie 或私密日志"></textarea></div><div class="row"><button id="save-profile" type="button" class="secondary">校验并保存</button><button id="toggle-profile" type="button" class="secondary">启用 / 停用</button><button id="export-profile" type="button" class="secondary">导出配置</button><button id="rollback-profile" type="button" class="secondary">回滚上一版</button><button id="delete-profile" type="button" class="secondary">删除所选配置</button></div><details id="profile-response-test" class="field"><summary>用合成响应试运行字段映射</summary><textarea id="profile-sample" rows="4" placeholder="粘贴不含私密信息的合成响应 JSON；内容不会保存"></textarea><div class="row"><button id="test-profile" type="button" class="secondary">试运行</button></div></details><p id="profile-feedback" class="hint"></p><details id="profile-field-guide" class="field"><summary>配置字段说明与填写规则</summary><dl class="profile-guide">\n<dt>captureMode</dt><dd>api（缺省）接口捕获；text 只在主动捕获时把 pageTitle/pageUrl/selectedText 填入 draft 模板；blank 空白填写。text/blank 可省略 captures、record、dedup，不能声明自动附件或源站动作。</dd><dt>schemaVersion</dt><dd>配置格式版本；支持 1 和 2，新配置使用 2。</dd>\n<dt>id</dt><dd>站点配置唯一标识，使用小写字母、数字和连字符；不能与内置配置重复。</dd>\n<dt>version</dt><dd>此配置的修订号，修改映射时建议递增。</dd>\n<dt>enabled</dt><dd>是否自动捕获；新导入默认停用，核对后在此页启用。</dd>\n<dt>allowedOrigins</dt><dd>允许读取的 HTTPS 站点根地址；不是页面路径，也不包含请求密钥。</dd>\n<dt>pages</dt><dd>浏览器地址规则：kind 为 list 或 detail，path 支持单段 :参数 与 *。页面地址不等于接口地址。</dd>\n<dt>captures</dt><dd>接口规则：id、GET/POST method、同站点 origin、path（可含 :参数）、maxResponseBytes；requestOnPage 可在当前匹配页面主动 GET JSON，可选 requestKeys 用于核对请求身份。</dd>\n<dt>success</dt><dd>可选接口响应成功条件：有限的 JSON path 与 equals 值；若响应没有成功标志可省略。</dd>\n<dt>variants</dt><dd>从响应中提取列表或详情：kind、JSON path、array/object type；列表包装项可用 itemPath 指向实际记录。</dd>\n<dt>record</dt><dd>记录字段路径：scopeId、recordId、title 必填；number、descriptionHtml、descriptionText、sourceUrl 可选。路径支持 $.field.subfield，或按顺序取非空值的路径数组。</dd>\n<dt>draft</dt><dd>任务标题模板 titleTemplate、可选正文模板 descriptionTemplate（支持 description/sourceUrl/shareUrl）；可插入 {{siteId}}、{{scopeId}}、{{recordId}}、{{number}}、{{title}}。</dd>\n<dt>defaultLabel</dt><dd>mode: inherit 继承全局、none 不带标签、fixed 指定标签；fixed 必须同时配置 id、api、workspace。用户在任务创建页可覆盖。</dd><dt>identity</dt><dd>scopeTemplate 校验页面与记录范围，recordParam 校验详情编号，recordFormat 限制编号格式，sourceTemplate 核对规范来源链接。</dd><dt>metadata / presentation</dt><dd>name 显示来源名称；recordLabel 记录选择标题；hideSelectors / drawerSelectors 为简单 ID 或 class 选择器；drawerPaddingSelectors 在抽屉期间保持目标左内边距的正常值，关闭后恢复，用于兼容滚动条补偿。旧内置覆盖会继承此项默认值，显式 [] 可关闭。</dd><dt>links / processors</dt><dd>shareTemplate 生成只读分享链接；stack 中的 maxStacks、maxLines、maxChars 控制精简堆栈。</dd><dt>dedup</dt><dd>来源键模板 keyTemplate，必须包含 {{scopeId}} 和 {{recordId}}，用于跨浏览器查重。</dd>\n<dt>attachments</dt><dd>最多 8 条：kind: text 读取响应文本，需 maxChars（最多 200000）；kind: image-url 读取配置允许的 HTTPS 图片地址。两者均需 id、path、filenameTemplate；items 配置数组内 url/name/filter，allowedOrigins 单独限定下载域，transform 配置图片压缩；提交前可移除。</dd>\n<dt>postActions</dt><dd>可信动作列表。BugDone 支持 bugdone.start-processing，可用 enabled 关闭；仅新建成功执行，复用任务不写回。禁止任意脚本或 POST。</dd>\n</dl></details></div></div>\n          </section>\n          <section id="view-processing" role="tabpanel" aria-labelledby="tab-processing" hidden data-i18n-ignore>\n            <div id="board-list">\n              <div class="board-bar"><select id="processing-site"></select><span id="processing-count"></span><button id="refresh-processing" class="text-button" type="button"></button></div>\n              <div id="board-filters"></div>\n              <div id="processing-list"></div>\n            </div>\n            <div id="board-detail" hidden>\n              <div class="board-bar"><button id="board-back" class="text-button" type="button"></button><strong id="board-number"></strong><button id="board-refresh" class="text-button" type="button"></button></div>\n              <div id="board-timeline" tabindex="0"></div>\n              <div id="board-reply"></div>\n            </div>\n          </section>\n        </div>\n        <div id="bug-action-bar" class="bug-action-bar"><button id="next" data-action>下一步：AI任务创建 →</button></div>\n        <footer><p id="message" role="status" aria-live="polite">尚未提交 · 请先核对 Bug 详情。</p></footer>\n        <dialog id="reset-preferences-dialog" class="settings-reset-dialog" aria-labelledby="reset-preferences-title"><h3 id="reset-preferences-title">恢复偏好默认值？</h3><p>任务默认配置、图片和日志版本、附件默认关联、界面样式、入口位置和快捷键将恢复默认。</p><p>保留服务器、访问令牌、自建服务器列表、处理列表、站点配置和启停状态、捕获总开关、附件及当前任务草稿。未缓存的默认选项将在下次连接时选择首项。</p><div class="row end"><button id="cancel-reset-preferences" class="secondary" type="button">取消</button><button id="confirm-reset-preferences" type="button" data-action>恢复默认</button></div></dialog>\n        <div id="attachment-preview" class="attachment-preview" hidden role="dialog" aria-modal="true" aria-labelledby="attachment-preview-title"><div class="attachment-preview-card"><div class="attachment-preview-head"><strong id="attachment-preview-title">附件预览</strong><button id="attachment-preview-close" class="icon-button" type="button" aria-label="关闭附件预览">×</button></div><div class="attachment-preview-body"><img id="attachment-preview-image" alt="附件图片" hidden><pre id="attachment-preview-text" hidden></pre></div><a id="attachment-preview-link" class="attachment-preview-link" target="_blank" rel="noopener noreferrer" hidden>打开原始附件 ↗</a></div></div>\n      </section>\n      <div id="success" class="success" popover="manual" hidden role="status" aria-live="polite"><span class="success-mark">✓</span><div><strong>创建成功</strong><span class="success-copy"></span></div></div>\n<button id="drawer-handle" type="button" aria-label="展开工作台" aria-controls="panel" aria-expanded="false" data-open="false" hidden><span class="drawer-handle-surface" aria-hidden="true"><svg viewBox="0 0 16 24" fill="none"><path d="m10 6-6 6 6 6"/></svg></span></button>\n';
+  var panel_default = '<button id="launch" aria-expanded="false" aria-controls="panel"><img src="/Templates/Default/Images/ai.webp" alt=""><span class="launch-text">Multica-AI · 未配置</span><span id="board-badge" hidden data-i18n-ignore></span><span class="status-dot" aria-hidden="true"></span></button>\n      <section id="panel" role="dialog" aria-label="Issues处理工作台" hidden>\n        <header><div class="brand"><img class="brand-icon" src="/Templates/Default/Images/ai.webp" alt=""><div><h2>Multica-AI</h2><small>Issues处理工作台</small></div></div><div class="header-actions"><button id="open-multica" class="text-button">打开 Multica</button><button id="refresh-connection" data-action class="icon-button" title="刷新连接" aria-label="刷新连接">↻</button><button id="close" class="icon-button" aria-label="关闭面板">×</button></div></header>\n        <nav class="tabs" role="tablist" aria-label="工作台栏目">\n          <button id="tab-bug" role="tab" data-tab="bug" aria-selected="true" aria-controls="view-bug">信息捕获</button>\n          <button id="tab-multica" role="tab" data-tab="multica" aria-selected="false" aria-controls="view-multica" tabindex="-1">AI任务创建</button>\n          <button id="tab-processing" role="tab" data-tab="processing" aria-selected="false" aria-controls="view-processing" tabindex="-1">AI 任务看板</button>\n          <button id="tab-settings" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" tabindex="-1">设置</button>\n          <button id="tab-profiles" role="tab" data-tab="profiles" aria-selected="false" aria-controls="view-profiles" tabindex="-1">站点配置</button>\n        </nav>\n        <div class="content">\n          <section id="view-bug" role="tabpanel" aria-labelledby="tab-bug"><p id="capture-paused" class="hint" hidden>自动捕获已暂停，已有内容与草稿仍保留，可继续手动填写或在捕获设置中恢复。</p>\n            <div id="generic-capture" hidden>\n              <div class="section-intro"><div><div class="eyebrow">SOURCE CAPTURE</div><h3 id="capture-heading">信息捕获</h3></div><span id="capture-state" class="badge">待捕获</span></div>\n              <p id="capture-help" class="hint"></p>\n              <div id="umeng-selector" class="card" hidden><label for="capture-record">选择崩溃记录</label><select id="capture-record"></select><p id="capture-coverage" class="hint"></p></div>\n              <div id="umeng-stack-options" class="card" hidden><div class="attachment-mode"><strong>堆栈 TXT 版本</strong><div class="segmented" role="group" aria-label="堆栈 TXT 版本"><button id="umeng-stack-summary" type="button" aria-pressed="true" data-action>精简版</button><button id="umeng-stack-full" type="button" aria-pressed="false" data-action>完整版</button></div></div><p class="hint">精简版优先保留符号化堆栈，最多两种堆栈、每种前 40 行；完整版会上传捕获到的全部堆栈。</p></div>\n              <div id="manual-selector" class="card" hidden><p class="hint">先在网页中选中需要的可见文字，再点击捕获。仅在点击时读取选区，不监听接口或复制整页。</p><div class="row"><button id="capture-selection" type="button">捕获所选文字</button></div></div>\n              <div class="card"><div class="field"><div class="label-row"><label for="capture-title">任务标题草稿</label><button id="reset-page-capture" type="button" class="text-button" hidden>按当前页面重新生成</button></div><input id="capture-title" placeholder="可直接填写，也可选择记录或捕获网页文字"></div><div class="field"><label for="capture-description">任务描述草稿</label><textarea id="capture-description" rows="15" placeholder="可直接填写任务描述；没有关联问题也能进入下一步。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="capture-attachments" class="attachment-list"></div></div></div>\n            </div>\n            <div id="bugdone-capture">\n            <div class="section-intro"><div><div class="eyebrow">BUG CONTEXT</div><h3>确认问题与上下文</h3></div><span id="bug-state" class="badge">等待详情</span></div>\n            <p id="count">等待捕获 · 请打开一个 Bug 的详情</p>\n            <div class="card"><label for="bug">选择 Bug</label><select id="bug" aria-describedby="warning"></select><p id="warning">打开 Bug 详情后，内容会自动同步到这里。</p></div>\n            <div class="card"><div class="attachment-mode"><strong>截图上传版本</strong><div class="segmented" role="group" aria-label="截图上传版本"><button id="bug-image-compressed" type="button" aria-pressed="true" data-action>压缩版</button><button id="bug-image-original" type="button" aria-pressed="false" data-action>原图</button></div></div><p class="hint">压缩版最长边不超过 2200 像素；点击下一步时生成并预览实际要上传的文件。无法压缩时请切换原图。</p></div>\n            <div class="card">\n              <div class="field"><label for="title">任务标题</label><input id="title" placeholder="可直接填写，或捕获 Bug 后自动填入"><p class="hint">已生成 [BugDone] #编号 和末尾查重标记；点击下一步后可编辑，提交时不会改写。</p></div>\n              <div class="field"><label for="share-url">只读分享链接</label><input id="share-url" readonly placeholder="捕获项目 ID 和 Bug ID 后生成"><p class="hint">采用 BugDone 原生分享地址规则，已同步到下方预览。</p></div>\n              <div class="field"><div class="label-row"><label for="description">提交内容预览（可编辑）</label><button id="restore" class="text-button">重新生成</button></div><textarea id="description" rows="13" placeholder="可直接填写任务内容；捕获详情后也会自动生成。"></textarea></div><div class="capture-attachments" hidden><strong>已捕获附件 · 点击查看</strong><div id="bug-attachments" class="attachment-list"></div></div>\n            </div>\n            <details class="card"><summary>手动导入 BugDone 响应</summary><p class="hint">自动捕获不可用时，可导入列表或详情接口的响应。</p><textarea id="json" rows="6" aria-label="BugDone 响应 JSON" placeholder="粘贴 Result / ReturnObj 格式 JSON，不要粘贴请求头或 Cookie"></textarea><div class="row"><button id="import" data-action class="secondary">导入响应</button></div></details>\n            </div>\n          </section>\n          <section id="view-multica" role="tabpanel" aria-labelledby="tab-multica" hidden>\n            <div class="card quick-card"><div class="quick-head"><strong>快速创建</strong><button id="new-blank-task" type="button" class="text-button">新建空白任务</button></div><div class="quick-body"><input id="task-title" class="task-title" aria-label="任务标题" placeholder="任务标题"><textarea id="task-description" class="task-description" rows="7" aria-label="任务描述" placeholder="添加描述..."></textarea><div class="quick-source"><strong>🔗 当前浏览页面</strong><span id="task-source">来源将随任务保存</span></div><p id="task-attachment-mode" class="hint" hidden></p><div id="selected-attachments" class="attachment-list" aria-live="polite"></div><details id="source-attachments" class="field" hidden><summary>来源附件 · 查看或手动添加</summary><div id="available-source-attachments" class="attachment-list"></div></details><div class="quick-assignee"><label for="agent">处理智能体</label><select id="agent" aria-label="处理智能体"><option value="">选择智能体</option></select></div><div class="quick-options"><select id="task-status" aria-label="任务状态"><option value="todo">◯ 待办</option><option value="backlog">待整理</option><option value="in_progress">进行中</option><option value="in_review">待审核</option><option value="done">已完成</option><option value="blocked">已阻塞</option></select><select id="task-priority" aria-label="优先级"><option value="none">－ 无优先级</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="urgent">紧急</option></select><select id="task-project" aria-label="项目"><option value="">无项目</option></select><button id="task-more" class="secondary more-button" type="button" aria-label="更多选项">•••</button></div><details id="task-extras" class="quick-dates"><summary>更多选项</summary><div class="task-grid"><div class="field"><label for="task-label">标签</label><select id="task-label"><option value="">无标签</option></select></div><div class="field"><label for="task-start">开始日期</label><input id="task-start" type="date"></div><div class="field"><label for="task-due">截止日期</label><input id="task-due" type="date"></div></div></details></div><div class="quick-foot"><button id="task-attachments" class="text-button" type="button" title="添加本地附件" aria-label="添加本地附件">📎</button><input id="attachment-picker" type="file" multiple hidden><label><input id="agent-task" type="checkbox" checked>智能体任务</label><label><input id="continue-create" type="checkbox">继续创建</label><button id="submit" data-action class="submit">创建任务 ↵</button></div></div>\n          </section>\n          <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>\n            <div class="section-intro settings-heading"><div><div class="eyebrow">PREFERENCES</div><h3>设置</h3><small id="settings-save-state" role="status" aria-live="polite">更改会自动保存</small></div><button id="reset-preferences" class="secondary" type="button" data-action>恢复偏好默认值</button></div>\n            <div class="card settings-category"><div class="settings-group"><h4>基础配置</h4><div class="field"><label for="api">API 服务根地址</label><select id="api"></select><p class="hint">选择官方服务，或添加你自己的 Multica 服务。</p><div id="custom-server-panel" class="custom-server-panel" hidden><label for="custom-api">添加自建服务器</label><div class="inline-control"><input id="custom-api" type="url" placeholder="https://your-multica.example"><button id="add-api" class="secondary">添加</button></div></div></div><div class="field"><label for="token">访问令牌（API Token）</label><input id="token" type="password" autocomplete="off"><p class="hint">用于连接 Multica，自动保存到脚本存储；修改后点击手动连接验证。</p></div><div class="row"><button id="connect" data-action>手动连接 / 刷新</button></div><p class="hint">自建服务器还需允许油猴或 Mac App 网络桥访问。</p></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>任务默认配置</h4><div class="field"><label for="workspace">默认工作区</label><select id="workspace"><option value="">请先连接</option></select><p class="hint">新任务使用这个工作区，可随时切换。</p></div><div class="field"><label for="default-project">默认项目</label><select id="default-project"><option value="">请先连接</option></select><p class="hint">预先填入任务创建页，提交前仍可修改。</p></div><div class="field"><label for="default-agent">默认处理智能体</label><select id="default-agent"><option value="">请先连接</option></select><p class="hint">新任务默认指派给这位智能体。</p></div><div class="field"><label for="default-label">默认标签</label><select id="default-label"><option value="">不指定标签</option></select><p class="hint">新任务默认使用的标签，可留空。</p></div></div>\n              </div><div class="card settings-category"><div class="settings-group"><h4>捕获设置</h4>\n<div class="setting-row"><div class="setting-copy"><strong>启用信息捕获</strong><small>暂停自动捕获，保留已有内容与草稿；不改变各站点的启停状态。</small></div><label class="switch setting-control" aria-label="启用信息捕获"><input id="capture-enabled" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n<div class="capture-sites-heading"><strong>站点捕获</strong><p class="hint">与站点配置中的开关共用状态；关闭总开关时，下面的站点不会自动捕获。</p></div><div id="capture-sites"></div>\n<div class="setting-row"><div class="setting-copy"><strong>图片默认版本</strong><small>后续捕获默认使用的图片版本，单次任务仍可切换。</small></div><div class="setting-control segmented" role="group" aria-label="图片默认版本"><button id="capture-image-compressed" type="button">压缩图</button><button id="capture-image-original" type="button">原图</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>日志默认版本</strong><small>后续捕获默认使用的日志版本；仅对支持日志精简的来源生效。</small></div><div class="setting-control segmented" role="group" aria-label="日志默认版本"><button id="capture-log-summary" type="button">精简版</button><button id="capture-log-full" type="button">完整版</button></div></div>\n<div class="setting-row"><div class="setting-copy"><strong>自动带入捕获附件</strong><small>新草稿自动关联捕获的附件；关闭后仍可在任务页预览并手动添加，已有任务草稿不变。</small></div><label class="switch setting-control" aria-label="自动带入捕获附件"><input id="capture-auto-attachments" type="checkbox"><span class="switch-track" aria-hidden="true"></span></label></div>\n</div></div><div class="card settings-category"><div class="settings-group"><h4>UI 设置</h4><div class="setting-row"><div class="setting-copy"><strong>语言/Language</strong><small>选择工作台界面语言，立即生效。</small></div><div class="setting-control"><select id="language" aria-label="语言/Language"><option value="en">English</option><option value="zh">中文</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>入口显示范围</strong><small>隐藏入口时，仍可用快捷键或油猴菜单打开工作台。</small></div><div class="setting-control"><select id="entry-visibility" aria-label="入口显示范围"><option value="configured">仅匹配配置的页面（默认）</option><option value="all">所有 HTTPS 网页</option><option value="shortcut">仅快捷键或菜单打开</option></select></div></div><div class="setting-row"><div class="setting-copy"><strong>打开／关闭任务面板快捷键</strong><small id="shortcut-description">在当前网页按快捷键打开或关闭面板</small></div><div class="setting-control shortcut-control"><input id="shortcut" type="text" readonly aria-label="当前任务面板快捷键"><button id="edit-shortcut" class="secondary" type="button">修改</button><button id="reset-shortcut" class="secondary" type="button">恢复默认</button></div></div><div class="setting-row"><div class="setting-copy"><strong>主面板显示样式</strong><small>选择工作台以侧边栏或浮窗方式显示</small></div><div class="setting-control segmented" role="group" aria-label="主面板显示样式"><button id="mode-sidebar" type="button" aria-pressed="false">侧边栏</button><button id="mode-floating" type="button" aria-pressed="true">浮窗</button></div></div><div class="setting-row"><div class="setting-copy"><strong>显示抽屉把手</strong><small>仅侧边栏模式生效。打开面板后显示边缘把手，点击可收起或展开。</small></div><label class="switch setting-control" aria-label="显示抽屉把手"><input type="checkbox" id="show-drawer-handle"><span class="switch-track" aria-hidden="true"></span></label></div><div class="setting-row"><div class="setting-copy"><strong>隐藏 BugDone 原有 AI 按钮</strong><small>隐藏页面内置的 AI 入口（openIntelligentTracking）</small></div><label class="switch setting-control" aria-label="隐藏 BugDone 原有 AI 按钮"><input type="checkbox" id="hide-native-ai"><span class="switch-track" aria-hidden="true"></span></label></div></div></div>\n            <p class="version"><span>Issues → Multica · v${SCRIPT_VERSION}</span><a class="repository-link" href="https://github.com/bosong/site-multica-bridge" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看项目" aria-label="在 GitHub 查看 Site Multica Bridge 仓库"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.558 21.923c.563.104.768-.244.768-.542 0-.267-.01-.974-.015-1.913-3.13.68-3.79-1.51-3.79-1.51-.512-1.3-1.25-1.646-1.25-1.646-1.022-.699.078-.685.078-.685 1.13.08 1.725 1.16 1.725 1.16 1.005 1.723 2.637 1.225 3.28.937.102-.728.394-1.225.715-1.507-2.498-.284-5.124-1.25-5.124-5.564 0-1.229.44-2.234 1.159-3.021-.116-.285-.502-1.43.11-2.98 0 0 .944-.302 3.094 1.154A10.79 10.79 0 0 1 12 6.177c.956.005 1.918.13 2.817.38 2.15-1.457 3.092-1.154 3.092-1.154.614 1.55.228 2.695.112 2.98.721.787 1.158 1.792 1.158 3.021 0 4.326-2.63 5.277-5.137 5.556.404.35.765 1.043.765 2.1 0 1.516-.014 2.74-.014 3.112 0 .3.203.65.774.54A11.25 11.25 0 0 0 12 .75Z"/></svg></a></p>\n          </section>\n          <section id="view-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>\n            <div class="section-intro"><div><div class="eyebrow">SOURCE CONFIGURATION</div><h3>站点配置</h3></div></div>\n            <p class="hint profile-intro">用于定义目标网站、适用页面和信息捕获规则，将捕获结果整理为 AI 任务的标题、内容和附件。内置配置可直接使用或调整；新增网站请先选择“新建配置”，再使用模板。</p>\n            <div class="card"><div class="settings-group"><h4>内置站点配置</h4><div class="builtin-grid"><div class="builtin-card"><button id="open-github-profile" type="button" class="builtin-open"><strong>GitHub Issues</strong><small>github.com</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用GitHub Issues站点"><input type="checkbox" id="builtin-enable-github"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-bugdone-profile" type="button" class="builtin-open"><strong>BugDone</strong><small>www.bugdone.cn</small><span>内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用BugDone站点"><input type="checkbox" id="builtin-enable-bugdone"><span class="switch-track" aria-hidden="true"></span></label></div><div class="builtin-card"><button id="open-umeng-profile" type="button" class="builtin-open"><strong>友盟 APM</strong><small>apm.umeng.com</small><span id="umeng-profile-state">内置 · 已启用 · 查看规则</span></button><label class="switch builtin-switch" aria-label="启用友盟 APM站点"><input type="checkbox" id="builtin-enable-umeng"><span class="switch-track" aria-hidden="true"></span></label></div></div><p class="hint">导入声明式 JSON 配置，可为 HTTPS 网站指定列表页、详情页、接口和字段映射。配置不会执行网页脚本；保存后当前页面立即应用；其他已打开页面需刷新。</p><div class="field"><label for="profile-list">站点配置</label><select id="profile-list"></select><p class="hint">内置配置也可调整；删除内置覆盖会恢复默认。来源身份与查重键保持稳定，自定义配置保存后手动启用。</p></div><div class="field"><label for="profile-label-mode">此站点的默认标签</label><select id="profile-label-mode"><option value="inherit">继承全局默认标签</option><option value="none">不指定标签</option><option value="fixed">指定标签（绑定当前服务和工作区）</option></select><select id="profile-label-value" hidden aria-label="站点指定标签"></select><p class="hint">进入任务创建页时应用；用户最后的选择优先。指定标签不会跨工作区使用。修改后点击校验并保存。</p></div><div class="field"><div class="profile-json-heading"><label for="profile-json">配置 JSON</label><div class="profile-template-actions"><select id="profile-template-mode" disabled aria-label="新建配置模板类型"><option value="api">接口捕获模板</option><option value="text">文本捕获模板</option><option value="blank">空白填写模板</option></select><button id="use-profile-template" disabled type="button" class="secondary">使用合成模板新建</button></div></div><textarea id="profile-json" rows="8" placeholder="粘贴符合 schemaVersion: 2 的站点配置，不要包含 Token、Cookie 或私密日志"></textarea></div><div class="row"><button id="save-profile" type="button" class="secondary">校验并保存</button><button id="toggle-profile" type="button" class="secondary">启用 / 停用</button><button id="export-profile" type="button" class="secondary">导出配置</button><button id="rollback-profile" type="button" class="secondary">回滚上一版</button><button id="delete-profile" type="button" class="secondary">删除所选配置</button></div><details id="profile-response-test" class="field"><summary>用合成响应试运行字段映射</summary><textarea id="profile-sample" rows="4" placeholder="粘贴不含私密信息的合成响应 JSON；内容不会保存"></textarea><div class="row"><button id="test-profile" type="button" class="secondary">试运行</button></div></details><p id="profile-feedback" class="hint"></p><details id="profile-field-guide" class="field"><summary>配置字段说明与填写规则</summary><dl class="profile-guide">\n<dt>captureMode</dt><dd>api（缺省）接口捕获；text 只在主动捕获时把 pageTitle/pageUrl/selectedText 填入 draft 模板；blank 空白填写。text/blank 可省略 captures、record、dedup，不能声明自动附件或源站动作。</dd><dt>schemaVersion</dt><dd>配置格式版本；支持 1 和 2，新配置使用 2。</dd>\n<dt>id</dt><dd>站点配置唯一标识，使用小写字母、数字和连字符；不能与内置配置重复。</dd>\n<dt>version</dt><dd>此配置的修订号，修改映射时建议递增。</dd>\n<dt>enabled</dt><dd>是否自动捕获；新导入默认停用，核对后在此页启用。</dd>\n<dt>allowedOrigins</dt><dd>允许读取的 HTTPS 站点根地址；不是页面路径，也不包含请求密钥。</dd>\n<dt>pages</dt><dd>浏览器地址规则：kind 为 list 或 detail，path 支持单段 :参数 与 *。页面地址不等于接口地址。</dd>\n<dt>captures</dt><dd>接口规则：id、GET/POST method、同站点 origin、path（可含 :参数）、maxResponseBytes；requestOnPage 可在当前匹配页面主动 GET JSON，可选 requestKeys 用于核对请求身份。</dd>\n<dt>success</dt><dd>可选接口响应成功条件：有限的 JSON path 与 equals 值；若响应没有成功标志可省略。</dd>\n<dt>variants</dt><dd>从响应中提取列表或详情：kind、JSON path、array/object type；列表包装项可用 itemPath 指向实际记录。</dd>\n<dt>record</dt><dd>记录字段路径：scopeId、recordId、title 必填；number、descriptionHtml、descriptionText、sourceUrl 可选。路径支持 $.field.subfield，或按顺序取非空值的路径数组。</dd>\n<dt>draft</dt><dd>任务标题模板 titleTemplate、可选正文模板 descriptionTemplate（支持 description/sourceUrl/shareUrl）；可插入 {{siteId}}、{{scopeId}}、{{recordId}}、{{number}}、{{title}}。</dd>\n<dt>defaultLabel</dt><dd>mode: inherit 继承全局、none 不带标签、fixed 指定标签；fixed 必须同时配置 id、api、workspace。用户在任务创建页可覆盖。</dd><dt>identity</dt><dd>scopeTemplate 校验页面与记录范围，recordParam 校验详情编号，recordFormat 限制编号格式，sourceTemplate 核对规范来源链接。</dd><dt>metadata / presentation</dt><dd>name 显示来源名称；recordLabel 记录选择标题；hideSelectors / drawerSelectors 为简单 ID 或 class 选择器；drawerPaddingSelectors 在抽屉期间保持目标左内边距的正常值，关闭后恢复，用于兼容滚动条补偿。旧内置覆盖会继承此项默认值，显式 [] 可关闭。</dd><dt>links / processors</dt><dd>shareTemplate 生成只读分享链接；stack 中的 maxStacks、maxLines、maxChars 控制精简堆栈。</dd><dt>dedup</dt><dd>来源键模板 keyTemplate，必须包含 {{scopeId}} 和 {{recordId}}，用于跨浏览器查重。</dd>\n<dt>attachments</dt><dd>最多 8 条：kind: text 读取响应文本，需 maxChars（最多 200000）；kind: image-url 读取配置允许的 HTTPS 图片地址。两者均需 id、path、filenameTemplate；items 配置数组内 url/name/filter，allowedOrigins 单独限定下载域，transform 配置图片压缩；提交前可移除。</dd>\n<dt>postActions</dt><dd>可信动作列表。BugDone 支持 bugdone.start-processing，可用 enabled 关闭；仅新建成功执行，复用任务不写回。禁止任意脚本或 POST。</dd>\n</dl></details></div></div>\n          </section>\n          <section id="view-processing" role="tabpanel" aria-labelledby="tab-processing" hidden data-i18n-ignore>\n            <div id="board-list">\n              <div class="board-bar"><select id="processing-site"></select><span id="processing-count"></span><button id="refresh-processing" class="text-button" type="button"></button></div>\n              <div id="board-filters"></div>\n              <div id="processing-list"></div>\n            </div>\n            <div id="board-detail" hidden>\n              <div class="board-bar"><button id="board-back" class="text-button" type="button"></button><strong id="board-number"></strong><span class="board-line"><button id="board-activity" class="text-button" type="button"></button><button id="board-refresh" class="text-button" type="button"></button></span></div>\n              <div id="board-timeline" tabindex="0"></div>\n              <div id="board-reply"></div>\n            </div>\n          </section>\n        </div>\n        <div id="bug-action-bar" class="bug-action-bar"><button id="next" data-action>下一步：AI任务创建 →</button></div>\n        <footer><p id="message" role="status" aria-live="polite">尚未提交 · 请先核对 Bug 详情。</p></footer>\n        <dialog id="reset-preferences-dialog" class="settings-reset-dialog" aria-labelledby="reset-preferences-title"><h3 id="reset-preferences-title">恢复偏好默认值？</h3><p>任务默认配置、图片和日志版本、附件默认关联、界面样式、入口位置和快捷键将恢复默认。</p><p>保留服务器、访问令牌、自建服务器列表、处理列表、站点配置和启停状态、捕获总开关、附件及当前任务草稿。未缓存的默认选项将在下次连接时选择首项。</p><div class="row end"><button id="cancel-reset-preferences" class="secondary" type="button">取消</button><button id="confirm-reset-preferences" type="button" data-action>恢复默认</button></div></dialog>\n        <div id="attachment-preview" class="attachment-preview" hidden role="dialog" aria-modal="true" aria-labelledby="attachment-preview-title"><div class="attachment-preview-card"><div class="attachment-preview-head"><strong id="attachment-preview-title">附件预览</strong><button id="attachment-preview-close" class="icon-button" type="button" aria-label="关闭附件预览">×</button></div><div class="attachment-preview-body"><img id="attachment-preview-image" alt="附件图片" hidden><pre id="attachment-preview-text" hidden></pre></div><a id="attachment-preview-link" class="attachment-preview-link" target="_blank" rel="noopener noreferrer" hidden>打开原始附件 ↗</a></div></div>\n      </section>\n      <div id="success" class="success" popover="manual" hidden role="status" aria-live="polite"><span class="success-mark">✓</span><div><strong>创建成功</strong><span class="success-copy"></span></div></div>\n<button id="drawer-handle" type="button" aria-label="展开工作台" aria-controls="panel" aria-expanded="false" data-open="false" hidden><span class="drawer-handle-surface" aria-hidden="true"><svg viewBox="0 0 16 24" fill="none"><path d="m10 6-6 6 6 6"/></svg></span></button>\n';
 
   // src/ui/template.js
   function createPanelMarkup(version) {
@@ -5091,10 +5510,10 @@ shareTemplate 生成只读分享链接；stack 中的 maxStacks、maxLines、max
     return value === "zh" ? "zh" : "en";
   }
   __name(normalizeLanguage, "normalizeLanguage");
-  function isDefaultProfileText(profile, defaults, field) {
-    const base = defaults.find((item) => item.id === profile?.id);
+  function isDefaultProfileText(profile2, defaults, field) {
+    const base = defaults.find((item) => item.id === profile2?.id);
     if (!base) return false;
-    return field === "name" ? profile.metadata?.name === base.metadata?.name : field === "recordLabel" && profile.presentation?.recordLabel === base.presentation?.recordLabel;
+    return field === "name" ? profile2.metadata?.name === base.metadata?.name : field === "recordLabel" && profile2.presentation?.recordLabel === base.presentation?.recordLabel;
   }
   __name(isDefaultProfileText, "isDefaultProfileText");
   function translate(value, language = "en") {
@@ -5109,8 +5528,8 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
     if (count) return match[1] + `${count[1]} records` + match[3];
     const badge = body.match(/^Multica-AI · (未配置|连接中|已连接|连接失败|待连接)$/);
     if (badge) return match[1] + `Multica-AI · ${translations[badge[1]]}` + match[3];
-    const profile = body.match(/^内置 · (已启用|已停用) · 查看规则$/);
-    if (profile) return match[1] + `Built-in · ${translations[profile[1]]} · View rules` + match[3];
+    const profile2 = body.match(/^内置 · (已启用|已停用) · 查看规则$/);
+    if (profile2) return match[1] + `Built-in · ${translations[profile2[1]]} · View rules` + match[3];
     const dynamic = [
       [/^(未配置|连接中|已连接|连接失败|待连接) · 脚本 v(.+)；点击查看详情$/, (m2) => `${translations[m2[1]]} · Script v${m2[2]}; click for details`],
       [/^启用(.+)捕获$/, (m2) => `Enable ${m2[1] === "友盟 APM" ? "Umeng APM" : m2[1]} capture`],
@@ -5213,7 +5632,7 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
   __name(createLocalizer, "createLocalizer");
 
   // .generated/version.js
-  var SCRIPT_VERSION = "3.1.6";
+  var SCRIPT_VERSION = "3.1.7";
 
   // src/ui/mount.js
   function createMount(ctx) {
@@ -5254,28 +5673,28 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
         ]) ctx.$(id2).setAttribute("aria-pressed", String(selected));
         const list = ctx.$("capture-sites");
         list.replaceChildren();
-        for (const profile of ctx.profileRegistry()) {
+        for (const profile2 of ctx.profileRegistry()) {
           const row = document.createElement("div");
           row.className = "setting-row";
-          row.dataset.profileId = profile.id;
+          row.dataset.profileId = profile2.id;
           const copy = document.createElement("div");
           copy.className = "setting-copy";
           const title = document.createElement("strong");
-          title.textContent = profile.metadata?.name || profile.id;
-          if (!isDefaultProfileText(profile, BUILTIN_PROFILES, "name")) title.dataset.i18nIgnore = "";
+          title.textContent = profile2.metadata?.name || profile2.id;
+          if (!isDefaultProfileText(profile2, BUILTIN_PROFILES, "name")) title.dataset.i18nIgnore = "";
           const description = document.createElement("small");
-          description.textContent = profile.allowedOrigins.map((url) => new URL(url).hostname).join("、");
+          description.textContent = profile2.allowedOrigins.map((url) => new URL(url).hostname).join("、");
           copy.append(title, description);
           const label = document.createElement("label");
           label.className = "switch setting-control";
           label.setAttribute("aria-label", `启用${title.textContent}捕获`);
           const input = document.createElement("input");
           input.type = "checkbox";
-          input.checked = profile.enabled;
-          input.dataset.profileId = profile.id;
-          input.id = profile.adapter === "umeng" ? "enable-umeng" : `capture-site-${profile.id}`;
+          input.checked = profile2.enabled;
+          input.dataset.profileId = profile2.id;
+          input.id = profile2.adapter === "umeng" ? "enable-umeng" : `capture-site-${profile2.id}`;
           input.onchange = () => ctx.run(() => {
-            const current = ctx.profileRegistry().find((p) => p.id === profile.id);
+            const current = ctx.profileRegistry().find((p) => p.id === profile2.id);
             if (current) persistProfile({ ...current, enabled: input.checked }, true, true);
           });
           const track = document.createElement("span");
@@ -5286,8 +5705,8 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
           list.append(row);
         }
         for (const [name, id2] of [["bugdone", "bugdone"], ["umeng", "umeng-apm-crash"], ["github", "github-issues"]]) {
-          const input = ctx.$(`builtin-enable-${name}`), profile = ctx.profileRegistry().find((p) => p.id === id2);
-          input.checked = !!profile?.enabled;
+          const input = ctx.$(`builtin-enable-${name}`), profile2 = ctx.profileRegistry().find((p) => p.id === id2);
+          input.checked = !!profile2?.enabled;
           input.onchange = () => ctx.run(() => {
             const current = ctx.profileRegistry().find((p) => p.id === id2);
             if (current) persistProfile({ ...current, enabled: input.checked }, true, true);
@@ -5299,10 +5718,10 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
       const renderProfileList = /* @__PURE__ */ __name((selected = "builtin:github-issues") => {
         const list = ctx.$("profile-list");
         list.replaceChildren();
-        for (const profile of ctx.profileRegistry()) {
-          const builtin = BUILTIN_PROFILES.some((p) => p.id === profile.id), option = document.createElement("option");
-          option.value = (builtin ? "builtin:" : "") + profile.id;
-          option.textContent = `${builtin ? "内置" : "自定义"} · ${profile.metadata?.name || profile.id} · ${profile.allowedOrigins.map((x2) => new URL(x2).hostname).join("、")} · ${profile.enabled ? "已启用" : "已停用"}`;
+        for (const profile2 of ctx.profileRegistry()) {
+          const builtin = BUILTIN_PROFILES.some((p) => p.id === profile2.id), option = document.createElement("option");
+          option.value = (builtin ? "builtin:" : "") + profile2.id;
+          option.textContent = `${builtin ? "内置" : "自定义"} · ${profile2.metadata?.name || profile2.id} · ${profile2.allowedOrigins.map((x2) => new URL(x2).hostname).join("、")} · ${profile2.enabled ? "已启用" : "已停用"}`;
           list.append(option);
         }
         const empty = document.createElement("option");
@@ -5313,13 +5732,13 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
         const umeng = ctx.profileRegistry().find((p) => p.adapter === "umeng");
         renderCaptureSettings();
         ctx.$("umeng-profile-state").textContent = `内置 · ${umeng?.enabled ? "已启用" : "已停用"} · 查看规则`;
-        for (const profile of BUILTIN_PROFILES) {
-          const button2 = ctx.$(profile.adapter === "umeng" ? "open-umeng-profile" : profile.adapter === "bugdone" ? "open-bugdone-profile" : "open-github-profile");
-          button2.querySelector("span").textContent = `内置 · ${ctx.profileRegistry().find((p) => p.id === profile.id)?.enabled ? "已启用" : "已停用"} · 查看规则`;
+        for (const profile2 of BUILTIN_PROFILES) {
+          const button2 = ctx.$(profile2.adapter === "umeng" ? "open-umeng-profile" : profile2.adapter === "bugdone" ? "open-bugdone-profile" : "open-github-profile");
+          button2.querySelector("span").textContent = `内置 · ${ctx.profileRegistry().find((p) => p.id === profile2.id)?.enabled ? "已启用" : "已停用"} · 查看规则`;
         }
       }, "renderProfileList");
-      const renderProfileLabel = /* @__PURE__ */ __name((profile) => {
-        const label = profile?.defaultLabel || { mode: "inherit" };
+      const renderProfileLabel = /* @__PURE__ */ __name((profile2) => {
+        const label = profile2?.defaultLabel || { mode: "inherit" };
         ctx.$("profile-label-mode").value = label.mode;
         const c = { api: ctx.$("api").value || ctx.config.api, workspace: ctx.$("workspace").value || ctx.config.workspace };
         const catalog2 = ctx.readValue(`catalog:${c.api}:${c.workspace}`, {}) || {};
@@ -5327,37 +5746,37 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
         ctx.$("profile-label-value").hidden = label.mode !== "fixed";
       }, "renderProfileLabel");
       const renderProfileSelection = /* @__PURE__ */ __name(() => {
-        const profile = selectedProfile(), creating = ctx.$("profile-list").value === "";
+        const profile2 = selectedProfile(), creating = ctx.$("profile-list").value === "";
         ctx.$("profile-json").readOnly = false;
         for (const id2 of ["profile-template-mode", "use-profile-template"]) {
           ctx.$(id2).disabled = !creating;
           ctx.$(id2).title = creating ? "将模板填入新配置 JSON" : "仅在选择“新建配置”时可使用模板";
         }
-        ctx.$("profile-json").value = profile ? JSON.stringify(profile, null, 2) : "";
-        renderProfileLabel(profile);
-        ctx.$("profile-response-test").hidden = !!profile?.captureMode && profile.captureMode !== "api";
-        ctx.$("profile-feedback").textContent = profile ? `${profile.metadata?.name || profile.id} · 保存后立即应用。来源身份与查重键不可改；回滚可恢复上一版。` : "";
+        ctx.$("profile-json").value = profile2 ? JSON.stringify(profile2, null, 2) : "";
+        renderProfileLabel(profile2);
+        ctx.$("profile-response-test").hidden = !!profile2?.captureMode && profile2.captureMode !== "api";
+        ctx.$("profile-feedback").textContent = profile2 ? `${profile2.metadata?.name || profile2.id} · 保存后立即应用。来源身份与查重键不可改；回滚可恢复上一版。` : "";
       }, "renderProfileSelection");
-      const persistProfile = /* @__PURE__ */ __name((profile, remember = true, preserveEditor = false) => {
+      const persistProfile = /* @__PURE__ */ __name((profile2, remember = true, preserveEditor = false) => {
         const editing = ctx.$("profile-list").value, editor = ctx.$("profile-json").value;
-        const previous = ctx.profileRegistry().find((p) => p.id === profile.id);
-        if (previous && remember) ctx.writeValue(`profilePrevious:${profile.id}`, previous);
-        if (BUILTIN_PROFILES.some((p) => p.id === profile.id)) {
-          ctx.builtinOverrides = { ...ctx.builtinOverrides, [profile.id]: profile };
+        const previous = ctx.profileRegistry().find((p) => p.id === profile2.id);
+        if (previous && remember) ctx.writeValue(`profilePrevious:${profile2.id}`, previous);
+        if (BUILTIN_PROFILES.some((p) => p.id === profile2.id)) {
+          ctx.builtinOverrides = { ...ctx.builtinOverrides, [profile2.id]: profile2 };
           ctx.writeValue("builtinProfileOverrides", ctx.builtinOverrides);
         } else {
-          const next = [...ctx.customProfiles.filter((p) => p.id !== profile.id), profile];
+          const next = [...ctx.customProfiles.filter((p) => p.id !== profile2.id), profile2];
           if (next.length > 20) throw Error("最多保存 20 个站点配置");
           ctx.writeValue("siteProfiles", next);
           ctx.customProfiles = next;
         }
         ctx.refreshCaptureRuntime(true);
-        renderProfileList(preserveEditor ? editing : (BUILTIN_PROFILES.some((p) => p.id === profile.id) ? "builtin:" : "") + profile.id);
+        renderProfileList(preserveEditor ? editing : (BUILTIN_PROFILES.some((p) => p.id === profile2.id) ? "builtin:" : "") + profile2.id);
         if (!preserveEditor) renderProfileSelection();
         else try {
           const draft = JSON.parse(editor);
-          if (draft.id === profile.id) {
-            draft.enabled = profile.enabled;
+          if (draft.id === profile2.id) {
+            draft.enabled = profile2.enabled;
             ctx.$("profile-json").value = JSON.stringify(draft, null, 2);
           }
         } catch (_2) {
@@ -5369,9 +5788,9 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
       const editLabelJson = /* @__PURE__ */ __name(() => {
         ctx.$("profile-label-value").hidden = ctx.$("profile-label-mode").value !== "fixed";
         try {
-          const profile = JSON.parse(ctx.$("profile-json").value), mode = ctx.$("profile-label-mode").value;
-          profile.defaultLabel = mode === "fixed" ? { mode, id: ctx.$("profile-label-value").value, api: ctx.$("api").value, workspace: ctx.$("workspace").value } : { mode };
-          ctx.$("profile-json").value = JSON.stringify(profile, null, 2);
+          const profile2 = JSON.parse(ctx.$("profile-json").value), mode = ctx.$("profile-label-mode").value;
+          profile2.defaultLabel = mode === "fixed" ? { mode, id: ctx.$("profile-label-value").value, api: ctx.$("api").value, workspace: ctx.$("workspace").value } : { mode };
+          ctx.$("profile-json").value = JSON.stringify(profile2, null, 2);
         } catch {
           ctx.$("profile-feedback").textContent = "请先填写有效的配置 JSON";
         }
@@ -5429,11 +5848,11 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
       ctx.$("save-profile").onclick = () => ctx.run(() => {
         const raw = ctx.$("profile-json").value;
         if (raw.length > 8e4) throw Error("配置文件不得超过 80 KB");
-        const profile = validateSiteProfile(JSON.parse(raw)), previous = ctx.profileRegistry().find((p) => p.id === profile.id);
-        if (selectedProfileId() && profile.id !== selectedProfileId()) throw Error("不能修改已有配置 ID；请使用新建配置");
-        assertProfileIdentityUnchanged(previous, profile);
-        const changes = profileObservationChanges(previous, profile);
-        const saved = { ...profile, enabled: !!previous?.enabled && profile.enabled && !changes.length };
+        const profile2 = validateSiteProfile(JSON.parse(raw)), previous = ctx.profileRegistry().find((p) => p.id === profile2.id);
+        if (selectedProfileId() && profile2.id !== selectedProfileId()) throw Error("不能修改已有配置 ID；请使用新建配置");
+        assertProfileIdentityUnchanged(previous, profile2);
+        const changes = profileObservationChanges(previous, profile2);
+        const saved = { ...profile2, enabled: !!previous?.enabled && profile2.enabled && !changes.length };
         persistProfile(saved);
         ctx.$("profile-feedback").textContent = `已保存并应用。${changes.length ? "读取规则变更：" + changes.join("；") + "。请核对后启用。" : ""}`;
         ctx.message("配置已保存；当前页面已重载捕获规则。", "success");
@@ -5451,19 +5870,19 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
         ctx.message("已恢复上一版配置并重载。", "success");
       });
       ctx.$("export-profile").onclick = () => ctx.run(() => {
-        const profile = selectedProfile();
-        if (!profile) throw Error("请先选择已保存配置");
-        const url = URL.createObjectURL(new Blob([JSON.stringify(profile, null, 2)], { type: "application/json" }));
+        const profile2 = selectedProfile();
+        if (!profile2) throw Error("请先选择已保存配置");
+        const url = URL.createObjectURL(new Blob([JSON.stringify(profile2, null, 2)], { type: "application/json" }));
         const link2 = document.createElement("a");
         link2.href = url;
-        link2.download = `${profile.id}.json`;
+        link2.download = `${profile2.id}.json`;
         link2.click();
         setTimeout(() => URL.revokeObjectURL(url), 1e3);
       });
       ctx.$("test-profile").onclick = () => ctx.run(() => {
-        const profile = validateSiteProfile(JSON.parse(ctx.$("profile-json").value)), sample = ctx.$("profile-sample").value;
+        const profile2 = validateSiteProfile(JSON.parse(ctx.$("profile-json").value)), sample = ctx.$("profile-sample").value;
         if (sample.length > 4e6) throw Error("响应样本超过 4 MB");
-        const result = testProfileSample(profile, JSON.parse(sample));
+        const result = testProfileSample(profile2, JSON.parse(sample));
         ctx.$("profile-feedback").textContent = `试运行 ${result.ruleId}：匹配 ${result.matched} 条，有效 ${result.valid} 条，详情 ${result.detail} 条，缺少身份 ${result.missingIdentity} 条。样本未保存。`;
       });
       ctx.$("delete-profile").onclick = () => ctx.run(() => {
@@ -5611,11 +6030,16 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
       window.visualViewport?.addEventListener("scroll", () => constrainLaunch("viewport-scroll"));
       if (typeof ResizeObserver === "function") new ResizeObserver(() => constrainLaunch("button-resize")).observe(launch);
       ctx.$("panel").addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return;
+        if (e.key !== "Escape" || e.isComposing) return;
         e.stopPropagation();
         if (!ctx.$("attachment-preview").hidden) ctx.closeAttachmentPreview();
         else ctx.$("close").click();
       });
+      for (const type of ["keydown", "keypress", "keyup"]) {
+        ctx.$("panel").addEventListener(type, (e) => {
+          if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable) e.stopPropagation();
+        });
+      }
       ctx.$("attachment-preview-close").onclick = ctx.closeAttachmentPreview;
       ctx.$("attachment-preview").onclick = (event) => {
         if (event.target === ctx.$("attachment-preview")) ctx.closeAttachmentPreview();
@@ -6130,9 +6554,9 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
       };
       ctx.$("submit").onclick = () => ctx.run(ctx.submit);
       ctx.$("import").onclick = () => ctx.run(async () => {
-        const text = ctx.$("json").value;
-        if (!parseResponse(text).length) throw Error("未找到有效的 BugDone Bug 数据");
-        ctx.collect(text);
+        const text2 = ctx.$("json").value;
+        if (!parseResponse(text2).length) throw Error("未找到有效的 BugDone Bug 数据");
+        ctx.collect(text2);
         ctx.$("json").value = "";
         ctx.switchTab("bug", true);
         ctx.message("响应已导入，请选择 Bug 核对预览。");
@@ -6399,10 +6823,10 @@ Task ID: ${created[3]}${created[4].split("\n").map((line, index) => index ? tran
             handle = { abort: /* @__PURE__ */ __name(() => controller.abort(), "abort") };
             fetch2(c.api + path, { method, headers, body: body ? JSON.stringify(body) : void 0, redirect: "error", signal: controller.signal }).then((response) => {
               if (response.url && new URL(response.url).origin !== c.api) throw Error("API 发生跨域跳转，已停止");
-              return response.text().then((text) => {
+              return response.text().then((text2) => {
                 let data;
                 try {
-                  data = JSON.parse(text);
+                  data = JSON.parse(text2);
                 } catch {
                   data = null;
                 }
@@ -6689,8 +7113,8 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
   var page_world_default = '(() => {\n  var __defProp = Object.defineProperty;\n  var __name = (target, value) => __defProp(target, "name", { value, configurable: true });\n\n  // src/platform/hooks.js\n  function installRouteHooks(page, changed) {\n    const restores = [];\n    const notify = /* @__PURE__ */ __name(() => {\n      try {\n        changed();\n      } catch (_) {\n      }\n    }, "notify");\n    for (const method of ["pushState", "replaceState"]) {\n      const original = page.history?.[method];\n      if (typeof original !== "function") continue;\n      const wrapped = /* @__PURE__ */ __name(function(...args) {\n        const before = page.location.href;\n        const result = original.apply(this, args);\n        if (page.location.href !== before) notify();\n        return result;\n      }, "wrapped");\n      page.history[method] = wrapped;\n      restores.push(() => {\n        if (page.history[method] === wrapped) page.history[method] = original;\n      });\n    }\n    page.addEventListener("popstate", notify);\n    page.addEventListener("hashchange", notify);\n    return () => {\n      restores.reverse().forEach((restore) => restore());\n      page.removeEventListener("popstate", notify);\n      page.removeEventListener("hashchange", notify);\n    };\n  }\n  __name(installRouteHooks, "installRouteHooks");\n  function installCaptureHooks(page, collectResponse, matches) {\n    let stopped = false;\n    const restores = [];\n    const requests = /* @__PURE__ */ new WeakMap();\n    const absoluteURL = /* @__PURE__ */ __name((value) => {\n      try {\n        return new URL(String(value), page.location?.href).href;\n      } catch {\n        return String(value);\n      }\n    }, "absoluteURL");\n    const selectRequest = /* @__PURE__ */ __name((body, rule) => {\n      if (!rule?.requestKeys?.length || typeof body !== "string" || body.length > 1e5) return {};\n      let parsed;\n      try {\n        parsed = JSON.parse(body);\n      } catch {\n        return {};\n      }\n      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};\n      return Object.fromEntries(rule.requestKeys.filter((key) => Object.hasOwn(parsed, key) && ["string", "number"].includes(typeof parsed[key])).map((key) => [key, parsed[key]]));\n    }, "selectRequest");\n    const deliver = /* @__PURE__ */ __name((value, rule, request, sourceUrl) => {\n      const text = typeof value === "string" ? value : JSON.stringify(value);\n      if (stopped || typeof text !== "string" || new TextEncoder().encode(text).byteLength > (rule?.maxResponseBytes || 4e6)) return;\n      collectResponse(value, { ruleId: rule?.id || "", request, sourceUrl });\n    }, "deliver");\n    const prototype = page.XMLHttpRequest?.prototype;\n    if (prototype) {\n      const originalOpen = prototype.open, originalSend = prototype.send;\n      prototype.open = function(method, url, ...args) {\n        requests.set(this, { method: String(method).toUpperCase(), url: String(url) });\n        return originalOpen.call(this, method, url, ...args);\n      };\n      prototype.send = function(...args) {\n        const request = requests.get(this);\n        const rule = !stopped && request && matches(absoluteURL(request.url), request.method);\n        const selected = selectRequest(args[0], rule);\n        const sourceUrl = page.location?.href || "";\n        if (rule) this.addEventListener("load", function() {\n          if (this.status !== 200) return;\n          try {\n            deliver(this.responseType === "json" ? this.response : this.responseText, rule, selected, sourceUrl);\n          } catch (_) {\n          }\n        }, { once: true });\n        return originalSend.apply(this, args);\n      };\n      const wrappedOpen = prototype.open, wrappedSend = prototype.send;\n      restores.push(() => {\n        if (prototype.open === wrappedOpen) prototype.open = originalOpen;\n        if (prototype.send === wrappedSend) prototype.send = originalSend;\n      });\n    }\n    if (typeof page.fetch === "function") {\n      const originalFetch = page.fetch;\n      page.fetch = function(...args) {\n        const result = originalFetch.apply(this, args);\n        const input = args[0];\n        const url = typeof input === "string" || input instanceof URL ? String(input) : input?.url;\n        const method = String(args[1]?.method || input?.method || "GET").toUpperCase();\n        const rule = !stopped && matches(absoluteURL(url), method), selected = selectRequest(args[1]?.body, rule);\n        const sourceUrl = page.location?.href || "";\n        if (rule) Promise.resolve(result).then(async (response) => {\n          if (response.ok) deliver(await response.clone().text(), rule, selected, sourceUrl);\n        }).catch(() => {\n        });\n        return result;\n      };\n      const wrappedFetch = page.fetch;\n      restores.push(() => {\n        if (page.fetch === wrappedFetch) page.fetch = originalFetch;\n      });\n    }\n    return { xhr: !!prototype, fetch: typeof page.fetch === "function", stop() {\n      stopped = true;\n      restores.reverse().forEach((restore) => restore());\n    } };\n  }\n  __name(installCaptureHooks, "installCaptureHooks");\n\n  // src/sites/builtins.js\n  var BUGDONE_PROFILE = {\n    schemaVersion: 2,\n    id: "bugdone",\n    version: 2,\n    enabled: true,\n    metadata: { name: "BugDone" },\n    adapter: "bugdone",\n    defaultLabel: { mode: "inherit" },\n    presentation: { recordLabel: "选择问题", hideSelectors: ["#openIntelligentTracking"], drawerSelectors: ["#asideProblem"] },\n    links: { shareTemplate: "https://www.bugdone.cn/cn/bugPreview/{{scopeId}}/{{recordId}}" },\n    allowedOrigins: ["https://www.bugdone.cn", "https://bugdone.cn"],\n    pages: [\n      { kind: "list", path: "/cn/bugManagement_*" },\n      { kind: "list", path: "/cn/bugManagement/:view/:projectId/:productId" },\n      { kind: "detail", path: "/cn/bugPreview/:projectId/:bugId" }\n    ],\n    captures: [{\n      id: "bug-api",\n      method: "POST",\n      origin: "https://www.bugdone.cn",\n      path: "/Service/BugDone/BugAPI.ashx",\n      maxResponseBytes: 4e6,\n      success: { path: "$.Result", equals: 1 },\n      variants: [\n        { kind: "list", path: "$.ReturnObj.ItemList", type: "array" },\n        { kind: "detail", path: "$.ReturnObj", type: "object" }\n      ]\n    }],\n    record: {\n      scopeId: "$.ProjectId",\n      recordId: "$.BugId",\n      title: "$.BugTitle",\n      number: "$.BugCode",\n      descriptionHtml: "$.Description",\n      fields: {\n        projectName: "$.ProjectName",\n        productName: "$.ProductName",\n        moduleName: "$.ModuleName",\n        priority: "$.StrPriority",\n        state: "$.StrBugStatus",\n        environment: "$.Environment"\n      }\n    },\n    draft: {\n      titleTemplate: "[BugDone] #{{number}} {{title}} [BugDone:{{recordId}}]",\n      descriptionTemplate: "[BugDone:{{recordId}}]\\n\\n来源：{{sourceUrl}}\\n只读分享：{{shareUrl}}\\nBug ID：{{recordId}}\\n编号：{{number}}\\n项目：{{projectName}}\\n产品：{{productName}}\\n模块：{{moduleName}}\\n优先级：{{priority}}\\nBugDone 状态：{{state}}\\n环境：{{environment}}\\n\\n任务要求：\\n{{title}}\\n\\n详细描述：\\n{{description}}\\n\\n截图与附件：\\n{{attachmentLinks}}\\n\\n请分析问题并修复，在交付时说明根因、修改和验证结果；遇到信息不足时先在任务中说明。"\n    },\n    dedup: { keyTemplate: "bugdone:{{scopeId}}:{{recordId}}" },\n    attachments: [{\n      id: "screenshots",\n      kind: "image-url",\n      path: "$.BugAccessoryList",\n      items: { url: "$.FullFileUrl", name: "$.FileName", extension: "$.ext", filter: { path: "$.ActiveFlg", notEquals: false } },\n      filenameTemplate: "bug-{{recordId}}.png",\n      allowedOrigins: ["https://img.bugdone.cn"],\n      transform: { preset: "image", maxDimension: 2200, quality: 0.9 }\n    }],\n    postActions: [{ adapter: "bugdone.start-processing", enabled: true }]\n  };\n  BUGDONE_PROFILE.captures.push({ ...BUGDONE_PROFILE.captures[0], id: "bug-api-alias", origin: "https://bugdone.cn" });\n  var PAGE_TEXT_TEMPLATE = {\n    schemaVersion: 2,\n    id: "example-text-page",\n    version: 1,\n    enabled: false,\n    captureMode: "text",\n    metadata: { name: "文本捕获示例" },\n    allowedOrigins: ["https://docs.example.test"],\n    pages: [{ kind: "manual", path: "/**" }],\n    draft: { titleTemplate: "{{pageTitle}}", descriptionTemplate: "来源：{{pageUrl}}\\n\\n选取内容：\\n{{selectedText}}" }\n  };\n  var PAGE_BLANK_TEMPLATE = {\n    ...PAGE_TEXT_TEMPLATE,\n    id: "example-blank-page",\n    captureMode: "blank",\n    metadata: { name: "空白填写示例" },\n    draft: { titleTemplate: "", descriptionTemplate: "" }\n  };\n\n  // src/capture/matching.js\n  function matchSiteCapture(profile, { url, method, bytes = 0, contentType = "" }) {\n    if (!profile?.enabled) return null;\n    const parsed = locationOf(url, profile.allowedOrigins[0]);\n    if (!profile.allowedOrigins.includes(parsed?.origin)) return null;\n    if (!parsed || contentType && !/\\bjson\\b|\\+json\\b/i.test(contentType)) return null;\n    return (profile.captures || []).find((rule) => rule.method === String(method).toUpperCase() && rule.origin === parsed.origin && pathMatches(rule.path, parsed.pathname) && bytes <= rule.maxResponseBytes) || null;\n  }\n  __name(matchSiteCapture, "matchSiteCapture");\n  function pathMatches(pattern, pathname) {\n    const source = pattern.split("/").map((part) => part.startsWith(":") ? "[^/]+" : part.split("*").map((value) => value.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")).join("[^/]*")).join("/");\n    return new RegExp(`^${source}/?$`, "i").test(pathname);\n  }\n  __name(pathMatches, "pathMatches");\n  function locationOf(url, base) {\n    try {\n      return new URL(String(url), base);\n    } catch {\n      return null;\n    }\n  }\n  __name(locationOf, "locationOf");\n\n  // src/platform/page-world.js\n  window.__multicaPageWorld || (window.__multicaPageWorld = {\n    capture(profile, channel) {\n      window.__multicaCaptureStop?.();\n      const hooks = installCaptureHooks(window, (value, meta) => window.postMessage({ channel, text: typeof value === "string" ? value : JSON.stringify(value), meta }, location.origin), (url, method) => matchSiteCapture(profile, { url, method }));\n      window.__multicaCaptureStop = hooks.stop;\n    },\n    routes(channel) {\n      installRouteHooks(window, () => window.dispatchEvent(new Event(channel)));\n    }\n  });\n})();\n';
 
   // src/platform/page-injection.js
-  function captureBootstrap(profile, channel) {
-    return page_world_default + "\nwindow.__multicaPageWorld.capture(" + JSON.stringify(profile) + "," + JSON.stringify(channel) + ");";
+  function captureBootstrap(profile2, channel) {
+    return page_world_default + "\nwindow.__multicaPageWorld.capture(" + JSON.stringify(profile2) + "," + JSON.stringify(channel) + ");";
   }
   __name(captureBootstrap, "captureBootstrap");
   function routeBootstrap(channel) {
@@ -6868,7 +7292,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     __name(forgetSubmitted, "forgetSubmitted");
     const hiddenSiteElements = /* @__PURE__ */ new Map();
     function setNativeAIVisibility(hidden) {
-      for (const [el, display] of hiddenSiteElements) el.style.display = display;
+      for (const [el, display2] of hiddenSiteElements) el.style.display = display2;
       hiddenSiteElements.clear();
       if (!hidden) return;
       for (const selector of activeProfile?.presentation?.hideSelectors || []) document.querySelectorAll(selector).forEach((el) => {
@@ -6954,8 +7378,8 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     function collect(data) {
       try {
         const items = parseResponse(data, activeProfile?.adapter === "bugdone" ? activeProfile : BUGDONE_PROFILE, { sourceUrl: location.href });
-        const profile = activeProfile?.adapter === "bugdone" ? activeProfile : BUGDONE_PROFILE;
-        collectStandardRecords(profile, extractProfileItems(profile.captures[0], data), capturedRecords, location.href);
+        const profile2 = activeProfile?.adapter === "bugdone" ? activeProfile : BUGDONE_PROFILE;
+        collectStandardRecords(profile2, extractProfileItems(profile2.captures[0], data), capturedRecords, location.href);
         debug("响应解析完成", { bugs: items.length, details: items.filter((b2) => b2.detail).length });
         for (const b2 of items) {
           b2.sourceUrl = location.href;
@@ -6999,13 +7423,13 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       node2.remove();
     }
     __name(injectCaptureScript, "injectCaptureScript");
-    function installConfiguredPageBridge(profile, receive, epoch) {
+    function installConfiguredPageBridge(profile2, receive, epoch) {
       let cancelled = false, timer = 0;
       const channel = `multica-${epoch}-${Math.random().toString(36).slice(2)}`;
       const listener = /* @__PURE__ */ __name((event) => {
         const data = event.data;
         if (cancelled || event.source !== window || event.origin !== location.origin || data?.channel !== channel || typeof data.text !== "string") return;
-        const rule = profile.captures.find((x2) => x2.id === data.meta?.ruleId);
+        const rule = profile2.captures.find((x2) => x2.id === data.meta?.ruleId);
         if (!rule || new TextEncoder().encode(data.text).byteLength > rule.maxResponseBytes) return;
         receive(data.text, data.meta);
       }, "listener");
@@ -7017,7 +7441,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
           return;
         }
         try {
-          injectCaptureScript(captureBootstrap(profile, channel));
+          injectCaptureScript(captureBootstrap(profile2, channel));
         } catch (error) {
           debug("页面世界监听安装失败", { errorType: error.name }, "warn");
         }
@@ -7088,13 +7512,13 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     }
     __name(syncCaptureUI, "syncCaptureUI");
     function refreshCaptureRuntime(force = false) {
-      const profile = selectSiteProfile(profileRegistry(), location.href);
-      const context = JSON.stringify([location.href, profile, config.captureEnabled]);
+      const profile2 = selectSiteProfile(profileRegistry(), location.href);
+      const context = JSON.stringify([location.href, profile2, config.captureEnabled]);
       if (!force && context === observedCaptureContext) return;
       observedCaptureContext = context;
       const epoch = ++captureEpoch;
       captureStops.splice(0).reverse().forEach((stop) => stop());
-      const signature = JSON.stringify(profile);
+      const signature = JSON.stringify(profile2);
       if (signature !== observedProfileSignature) {
         capturedRecords.clear();
         bugs.clear();
@@ -7106,22 +7530,22 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         captureRecordChoice = null;
         observedProfileSignature = signature;
       }
-      activeProfile = profile;
-      siteMode = profile?.captureMode && profile.captureMode !== "api" ? "manual" : profile?.adapter || (profile ? "custom" : "manual");
+      activeProfile = profile2;
+      siteMode = profile2?.captureMode && profile2.captureMode !== "api" ? "manual" : profile2?.adapter || (profile2 ? "custom" : "manual");
       syncCaptureUI();
       if (root) {
         renderProcessing();
         if (!$2("panel").hidden && !$2("view-processing").hidden) void refreshProcessingStatuses();
       }
-      if (config.captureEnabled === false || !profile || profile.captureMode && profile.captureMode !== "api") return;
+      if (config.captureEnabled === false || !profile2 || profile2.captureMode && profile2.captureMode !== "api") return;
       const sourceUrl = location.href;
-      const receive = /* @__PURE__ */ __name((text, meta) => {
-        if (config.captureEnabled === false || epoch !== captureEpoch || location.href !== sourceUrl || meta?.sourceUrl !== sourceUrl || !matchProfilePage(profile, meta.sourceUrl)) return;
-        if (profile.adapter === "bugdone") collect(text);
-        else if (profile.adapter === "umeng") collectUmeng(text, meta);
-        else collectCustom(text, meta);
+      const receive = /* @__PURE__ */ __name((text2, meta) => {
+        if (config.captureEnabled === false || epoch !== captureEpoch || location.href !== sourceUrl || meta?.sourceUrl !== sourceUrl || !matchProfilePage(profile2, meta.sourceUrl)) return;
+        if (profile2.adapter === "bugdone") collect(text2);
+        else if (profile2.adapter === "umeng") collectUmeng(text2, meta);
+        else collectCustom(text2, meta);
       }, "receive");
-      const passive = { ...profile, captures: profile.captures.filter((rule2) => !rule2.requestOnPage) };
+      const passive = { ...profile2, captures: profile2.captures.filter((rule2) => !rule2.requestOnPage) };
       if (passive.captures.length) {
         try {
           captureStops.push(installConfiguredPageBridge(passive, receive, epoch));
@@ -7133,19 +7557,19 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
           debug("接口监听安装失败", { errorType: error.name }, "warn");
         }
       }
-      const rule = profile.captures.find((rule2) => rule2.requestOnPage && rule2.origin === location.origin && pathMatches(rule2.path, location.pathname));
+      const rule = profile2.captures.find((rule2) => rule2.requestOnPage && rule2.origin === location.origin && pathMatches(rule2.path, location.pathname));
       if (!rule) return;
       const controller = new AbortController();
       captureStops.push(() => controller.abort());
       void (async () => {
         try {
           const response = await window.fetch(sourceUrl, { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" }, signal: controller.signal });
-          const text = await response.text();
+          const text2 = await response.text();
           if (epoch !== captureEpoch || location.href !== sourceUrl) return;
-          if (!response.ok || !matchSiteCapture(profile, { url: sourceUrl, method: "GET", bytes: new TextEncoder().encode(text).byteLength, contentType: response.headers.get("content-type") || "text/html" })) throw Error("接口返回非 JSON、错误状态或超出大小限制");
-          if (matchProfilePage(profile, sourceUrl)?.kind === "detail" && !extractProfileItems(rule, text).some(({ item, kind }) => profileIdentityMatches(profile, item, sourceUrl) && normalizeCapturedRecord(profile, item, { kind, sourceUrl })))
+          if (!response.ok || !matchSiteCapture(profile2, { url: sourceUrl, method: "GET", bytes: new TextEncoder().encode(text2).byteLength, contentType: response.headers.get("content-type") || "text/html" })) throw Error("接口返回非 JSON、错误状态或超出大小限制");
+          if (matchProfilePage(profile2, sourceUrl)?.kind === "detail" && !extractProfileItems(rule, text2).some(({ item, kind }) => profileIdentityMatches(profile2, item, sourceUrl) && normalizeCapturedRecord(profile2, item, { kind, sourceUrl })))
             throw Error("详情响应缺少有效记录，可能是接口结构已变化");
-          receive(text, { ruleId: rule.id, sourceUrl, request: {} });
+          receive(text2, { ruleId: rule.id, sourceUrl, request: {} });
         } catch (error) {
           if (epoch === captureEpoch && error.name !== "AbortError") {
             debug("页面接口捕获失败", { errorType: error.name }, "warn");
@@ -7176,9 +7600,9 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     installPageRoutes();
     refreshCaptureRuntime();
     setInterval(() => refreshCaptureRuntime(), 800);
-    function message(text, kind = "info") {
+    function message(text2, kind = "info") {
       const el = $2("message");
-      el.textContent = text;
+      el.textContent = text2;
       el.className = `status-${kind}`;
     }
     __name(message, "message");
@@ -7221,14 +7645,14 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
     const { bugDoneForm, request, gmCall } = network;
     const attachments = createAttachments({ message, gmCall, GM_xmlhttpRequest: typeof GM_xmlhttpRequest === "function" ? GM_xmlhttpRequest : void 0 });
     const { loadBugDoneImageBlob, compressBugDoneImage, prepareBugDoneImages, uploadImage, uploadLocalAttachment, prepareSelectedAttachments } = attachments;
-    function configuredShareUrl(b2, profile) {
-      return profileShareUrl(profile, { scopeId: b2.ProjectId, recordId: b2.BugId, siteId: profile.id, number: b2.BugCode });
+    function configuredShareUrl(b2, profile2) {
+      return profileShareUrl(profile2, { scopeId: b2.ProjectId, recordId: b2.BugId, siteId: profile2.id, number: b2.BugCode });
     }
     __name(configuredShareUrl, "configuredShareUrl");
     function description(b2) {
-      const profile = activeProfile?.adapter === "bugdone" ? activeProfile : BUGDONE_PROFILE;
-      const record = b2.captureRecord || normalizeCapturedRecord(profile, b2, { kind: b2.detail ? "detail" : "list", sourceUrl: b2.sourceUrl });
-      return record ? buildCapturedDraft({ ...record, sourceUrl: b2.sourceUrl, attachments: b2.attachments }, profile, readValue("language", "en")).description : "";
+      const profile2 = activeProfile?.adapter === "bugdone" ? activeProfile : BUGDONE_PROFILE;
+      const record = b2.captureRecord || normalizeCapturedRecord(profile2, b2, { kind: b2.detail ? "detail" : "list", sourceUrl: b2.sourceUrl });
+      return record ? buildCapturedDraft({ ...record, sourceUrl: b2.sourceUrl, attachments: b2.attachments }, profile2, readValue("language", "en")).description : "";
     }
     __name(description, "description");
     function renderBugs() {
@@ -7354,10 +7778,10 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       const file = item?.file instanceof Blob ? item.file : null;
       const url = safeURL(item?.url);
       const image = !!(item?.image || item?.remoteImage || file?.type.startsWith("image/") || /\.(?:png|jpe?g|gif|webp|bmp)$/i.test(name));
-      const text = typeof item?.content === "string" || !!file?.type.startsWith("text/") || /\.(?:txt|log|json|csv|md)$/i.test(name);
-      if (file) return { kind: image ? "image-file" : text ? "text-file" : "unavailable", name, file };
+      const text2 = typeof item?.content === "string" || !!file?.type.startsWith("text/") || /\.(?:txt|log|json|csv|md)$/i.test(name);
+      if (file) return { kind: image ? "image-file" : text2 ? "text-file" : "unavailable", name, file };
       if (typeof item?.content === "string") return { kind: "text-content", name, content: item.content };
-      if (url) return { kind: image ? "image-url" : text ? "text-url" : "link", name, url };
+      if (url) return { kind: image ? "image-url" : text2 ? "text-url" : "link", name, url };
       return { kind: "unavailable", name };
     }
     __name(attachmentPreviewDescriptor, "attachmentPreviewDescriptor");
@@ -7376,12 +7800,12 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       const descriptor = attachmentPreviewDescriptor(item);
       const view = $2("attachment-preview");
       const image = $2("attachment-preview-image");
-      const text = $2("attachment-preview-text");
+      const text2 = $2("attachment-preview-text");
       const link2 = $2("attachment-preview-link");
       $2("attachment-preview-title").dataset.i18nIgnore = "";
       $2("attachment-preview-title").textContent = descriptor.name;
       image.hidden = true;
-      text.hidden = true;
+      text2.hidden = true;
       link2.hidden = !descriptor.url;
       if (descriptor.url) link2.href = descriptor.url;
       else link2.removeAttribute("href");
@@ -7394,28 +7818,28 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         image.onerror = () => {
           if (requestId !== attachmentPreviewRequest) return;
           image.hidden = true;
-          text.textContent = "图片无法加载，可尝试打开原始附件。";
-          text.hidden = false;
+          text2.textContent = "图片无法加载，可尝试打开原始附件。";
+          text2.hidden = false;
         };
         return;
       }
-      text.hidden = false;
+      text2.hidden = false;
       if (descriptor.kind === "text-content") {
-        text.textContent = descriptor.content.slice(0, 2e5) + (descriptor.content.length > 2e5 ? "\n\n（预览仅显示前 200,000 字符）" : "");
+        text2.textContent = descriptor.content.slice(0, 2e5) + (descriptor.content.length > 2e5 ? "\n\n（预览仅显示前 200,000 字符）" : "");
         return;
       }
       if (descriptor.kind === "text-file" || descriptor.kind === "text-url") {
-        text.textContent = "正在读取文本…";
+        text2.textContent = "正在读取文本…";
         try {
           const content = descriptor.file ? await descriptor.file.slice(0, 2e5).text() : await readRemotePreviewText(descriptor.url);
           const length = descriptor.file?.size || content.length;
-          if (requestId === attachmentPreviewRequest) text.textContent = content.slice(0, 2e5) + (length > 2e5 ? "\n\n（预览仅显示前 200 KB）" : "");
+          if (requestId === attachmentPreviewRequest) text2.textContent = content.slice(0, 2e5) + (length > 2e5 ? "\n\n（预览仅显示前 200 KB）" : "");
         } catch (_2) {
-          if (requestId === attachmentPreviewRequest) text.textContent = "无法在面板内读取此文本附件。可尝试打开原始附件。";
+          if (requestId === attachmentPreviewRequest) text2.textContent = "无法在面板内读取此文本附件。可尝试打开原始附件。";
         }
         return;
       }
-      text.textContent = descriptor.kind === "link" ? "此文件格式暂不支持面板内预览，可打开原始附件。" : "此附件无法预览。";
+      text2.textContent = descriptor.kind === "link" ? "此文件格式暂不支持面板内预览，可打开原始附件。" : "此附件无法预览。";
     }
     __name(openAttachmentPreview, "openAttachmentPreview");
     function renderAttachmentItems(list, items, removable = false, onAdd = null) {
@@ -7680,9 +8104,9 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       labelSelect.dataset.userEdited = String(keepEdited);
     }
     __name(applyCatalog, "applyCatalog");
-    function applyTaskDefaultLabel(profile = activeProfile) {
+    function applyTaskDefaultLabel(profile2 = activeProfile) {
       const c = { ...config, api: $2("api").value, workspace: $2("workspace").value, label: $2("default-label").value };
-      const result = resolveProfileLabel(profile, c), catalog = readValue(`catalog:${c.api}:${c.workspace}`, {}) || {};
+      const result = resolveProfileLabel(profile2, c), catalog = readValue(`catalog:${c.api}:${c.workspace}`, {}) || {};
       fillSelect("task-label", catalog.labels || [], result.value, "无标签");
       $2("task-label").dataset.userEdited = "false";
       $2("task-label").dataset.context = `${c.api}:${c.workspace}`;
@@ -7809,14 +8233,14 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       rememberSubmittedDraft(draft, result.issue, c);
       renderProcessing();
       if (siteMode === "bugdone") renderBugs();
-      const text = `${result.existing ? "已找到并复用已有任务，未重复创建" : "任务已创建并指派"}：${result.issue.identifier || ""}
+      const text2 = `${result.existing ? "已找到并复用已有任务，未重复创建" : "任务已创建并指派"}：${result.issue.identifier || ""}
 任务 ID：${result.issue.id}`;
-      if (!result.existing) showSuccess(text);
+      if (!result.existing) showSuccess(text2);
       const notes = [];
       if (issueLabelState(result.issue, body.label_ids?.[0]) === "missing") notes.push(result.existing ? "复用任务未带当前所选标签，请在 Multica 中添加。" : "创建响应未包含所选标签，请在 Multica 中核对。");
-      const profile = profileRegistry().find((p) => p.id === draft.siteId) || draft.profile;
+      const profile2 = profileRegistry().find((p) => p.id === draft.siteId) || draft.profile;
       const actions = await runProfilePostActions(
-        profile,
+        profile2,
         { siteId: draft.siteId, sourceUrl: draft.sourceUrl, bug: draft.legacyBug, existing: result.existing },
         { "bugdone.start-processing": /* @__PURE__ */ __name((context) => startBugDoneProcessing(context.bug, bugDoneForm), "bugdone.start-processing") }
       );
@@ -7833,7 +8257,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         else notes.push(`BugDone 当前为「${action.state}」，未自动修改。`);
       }
       const warning = result.existing || issueLabelState(result.issue, body.label_ids?.[0]) === "missing" || actions.some((x2) => !["started", "already-processing"].includes(x2.kind));
-      message([text, ...notes].join("\n"), warning ? "warning" : "success");
+      message([text2, ...notes].join("\n"), warning ? "warning" : "success");
       if ($2("continue-create").checked) {
         taskDraft = null;
         if (activeDraft?.siteId === "manual") activeDraft = null;
@@ -7866,12 +8290,12 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       if (["multica", "settings", "processing"].includes(name)) void syncAgentAvatars();
     }
     __name(switchTab, "switchTab");
-    function showToast(text, { kind = "success", title = "创建成功", mark = "✓", duration = 5500 } = {}) {
+    function showToast(text2, { kind = "success", title = "创建成功", mark = "✓", duration = 5500 } = {}) {
       const box = $2("success");
       box.dataset.kind = kind;
       box.querySelector(".success-mark").textContent = mark;
       box.querySelector("strong").textContent = title;
-      box.querySelector(".success-copy").textContent = text;
+      box.querySelector(".success-copy").textContent = text2;
       box.hidden = false;
       box.classList.remove("success-pop");
       void box.offsetWidth;
@@ -7890,8 +8314,8 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
       }, duration);
     }
     __name(showToast, "showToast");
-    function showSuccess(text) {
-      showToast(text);
+    function showSuccess(text2) {
+      showToast(text2);
     }
     __name(showSuccess, "showSuccess");
     function captureQuotes() {
@@ -7920,6 +8344,7 @@ Content-Type: ${blob.type || "application/octet-stream"}\r
         profileRegistry,
         showToast,
         uploadLocalAttachment,
+        openAttachmentPreview,
         captureQuotes,
         syncHistory,
         items: /* @__PURE__ */ __name(() => submittedBugs, "items"),

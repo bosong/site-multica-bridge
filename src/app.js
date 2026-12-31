@@ -913,7 +913,7 @@ const storage=createStorage({debug,GM_getValue:typeof GM_getValue==='function'?G
     return {current,choices};
   }
   function renderProcessing() {
-    board ||= createBoard({root,$,settings,request,readValue,writeValue,profileRegistry,showToast,uploadLocalAttachment,captureQuotes,
+    board ||= createBoard({root,$,settings,request,readValue,writeValue,profileRegistry,showToast,uploadLocalAttachment,openAttachmentPreview,captureQuotes,
       syncHistory,items:()=>submittedBugs,remove:item=>{syncHistory();forgetSubmitted(item);if(siteMode==='bugdone')renderBugs();}});
     board.render();
   }

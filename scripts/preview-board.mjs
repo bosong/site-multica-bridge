@@ -51,7 +51,11 @@ export function preview(root,mode,english) {
     const data={issue,kind:'ready',runs:[run],comments:[comment],detail:true};
     return {item,data:{...data,...summarize(data,i===0?0:Date.now())}};
   });
-  const ctx={root,$,t,agentName,agentImage,items:()=>rows.map(row=>row.item),profileRegistry:()=>BUILTIN_PROFILES,
+  const people={
+    local:{name:t('小林','Lin'),avatar:'emoji:🌿',self:true},
+    colleague:{name:t('小周','Zhou'),avatar:'emoji:🐳'}
+  };
+  const ctx={root,$,t,agentName,agentImage,member:c=>people[c.author_id],items:()=>rows.map(row=>row.item),profileRegistry:()=>BUILTIN_PROFILES,
     enabled:()=>false,captureQuotes:()=>({choices:[]})};
   const reply=createReplyBox(ctx);
   const view=createBoardView({...ctx,reply});
@@ -61,6 +65,19 @@ export function preview(root,mode,english) {
     return;
   }
   const {item,data}=rows[0];
+  if (mode==='board-detail') {
+    data.activity={rows:[
+      {type:'activity',id:'create',action:'created',actor_type:'member',actor_id:'local',created_at:stamp(620)},
+      {type:'activity',id:'assign',action:'assignee_changed',actor_type:'member',actor_id:'local',created_at:stamp(580),details:{to_type:'agent',to_id:'0'}},
+      {type:'activity',id:'move',action:'status_changed',actor_type:'agent',actor_id:'0',created_at:stamp(22),details:{from:'todo',to:'in_progress',handoff_to_id:'1',handoff_to_type:'agent',handoff_run:'true',handoff_note:t('请复核登录状态的恢复逻辑。','Please review session recovery.')}}
+    ]};
+    data.comments.push(
+      {id:'other',author_type:'member',author_id:'colleague',created_at:stamp(58),content:t('Safari 上也能复现。','I can reproduce this in Safari too.')},
+      {id:'mine',author_type:'member',author_id:'local',created_at:stamp(35),content:t('我用的是 macOS 上的 Chrome 131。','I used Chrome 131 on macOS.')}
+    );
+    data.comments[0].question_open=false;
+    Object.assign(data,summarize(data));
+  }
   const markdown=mode==='board-markdown';
   if (markdown) {
     data.comments[0].question_open=false;
@@ -70,8 +87,8 @@ export function preview(root,mode,english) {
       '### Session recovery tests\nThe redirect ran before `restoreSession()` finished.\n\n| Scenario | Before | After |\n| --- | --- | --- |\n| Reload | Signed out | Signed in |\n| Expired session | Sign in | Sign in |\n\n**Next steps**\n- [x] Verify Chrome\n- [ ] Test Safari');
   }
   const logs=new Map([[data.run.id,{steps:[
-    {time:stamp(450),tool:true,text:'Read'},
-    {time:stamp(410),text:t('已检查登录状态的刷新逻辑。','Checked how the app restores the session.')}
+    {seq:1,time:stamp(450),tool:true,text:'Bash',input:'npm test -- session',output:'✓ session recovery\n3 tests passed'},
+    {seq:2,time:stamp(410),text:t('已检查登录状态的刷新逻辑。','Checked how the app restores the session.')}
   ]}]]);
   $('board-list').hidden=true;
   $('board-detail').hidden=false;
@@ -79,8 +96,7 @@ export function preview(root,mode,english) {
   view.timeline(item,data,config,logs,false,english);
   const box=$('board-reply').querySelector('textarea');
   if (mode==='board-detail') {
-    root.querySelector('.run summary').click();
-    box.value=t('使用 macOS 上的 Chrome 131，请再检查一下会话续期。','Chrome 131 on macOS. Please check session renewal too.');
+    box.value=t('请再检查一下会话续期。','Please check session renewal too.');
   } else if (!markdown) {
     box.value=t('请帮忙复核。','Please review.');
     requestAnimationFrame(()=>root.querySelector('.board-recipient + .agent-picker').click());

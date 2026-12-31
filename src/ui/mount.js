@@ -262,11 +262,18 @@ export function createMount(ctx) {
     window.visualViewport?.addEventListener('scroll', () => constrainLaunch('viewport-scroll'));
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => constrainLaunch('button-resize')).observe(launch);
     ctx.$('panel').addEventListener('keydown', e => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.isComposing) return;
       e.stopPropagation();
       if (!ctx.$('attachment-preview').hidden) ctx.closeAttachmentPreview();
       else ctx.$('close').click();
     });
+    // 离开封闭的 Shadow DOM 后，网页看到的是宿主 div，可能把输入当成全局快捷键。
+    // 在面板冒泡阶段拦住按键，保留控件自身的快捷键和浏览器默认编辑行为。
+    for (const type of ['keydown','keypress','keyup']) {
+      ctx.$('panel').addEventListener(type, e => {
+        if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName) || e.target.isContentEditable) e.stopPropagation();
+      });
+    }
     ctx.$('attachment-preview-close').onclick = ctx.closeAttachmentPreview;
     ctx.$('attachment-preview').onclick = event => { if (event.target === ctx.$('attachment-preview')) ctx.closeAttachmentPreview(); };
     const tabs = [...ctx.root.querySelectorAll('[role="tab"]')];

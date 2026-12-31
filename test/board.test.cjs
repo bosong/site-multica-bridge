@@ -73,3 +73,47 @@ test('列表只取评论摘要，详情读取评论正文，单项读取失败�
   assert.equal(received[0].partial,true);
   assert.deepEqual(paths.filter(p=>p.includes('comments')),['/api/issues/one/comments?summary=true&limit=10','/api/issues/one/comments']);
 });
+
+test('同名并行命令按 call_id 跨批匹配结果，保留格式、脱敏和截断标记',async()=>{
+  const {mergeSteps}=await model;
+  const a=mergeSteps(null,[
+    {seq:0,type:'tool_use',tool:'Bash',call_id:'a',input:{command:'npm test',env:{API_KEY:'private123'}}},
+    {seq:1,type:'tool_use',tool:'Bash',call_id:'b',input:{cmd:'git status'}}
+  ]);
+  const b=mergeSteps(a,[
+    {seq:2,type:'tool_result',call_id:'b',output:'clean'},
+    {seq:3,type:'tool_result',call_id:'a',output:'12 passed\nBearer private456',output_truncated:true},
+    {seq:4,type:'tool_result',call_id:'other',output:'private789',visibility:'internal'},
+    {seq:5,type:'text',content:'第一行\n第二行'},
+    {seq:6,type:'tool_use',tool:'Read',input:{path:'private555'},hidden:true}
+  ]);
+  assert.equal(b.steps.length,3);
+  assert.match(b.steps[0].input,/npm test/);
+  assert.match(b.steps[0].output,/12 passed/);
+  assert.equal(b.steps[0].truncated,true);
+  assert.equal(b.steps[1].output,'clean');
+  assert.equal(b.steps[2].detail,'第一行\n第二行');
+  assert.doesNotMatch(JSON.stringify(b),/private/);
+  assert.equal(a.steps[0].output,undefined);
+});
+test('老版本按工具顺序合并，无权限的调用不展示参数或结果',async()=>{
+  const {mergeSteps}=await model;
+  const log=mergeSteps(null,[
+    {seq:1,type:'tool_use',tool:'Read',input:{path:'a'}},
+    {seq:2,type:'tool_result',tool:'Read',output:'abc'},
+    {seq:3,type:'tool_use',tool:'Bash',input:{cmd:'private'},redacted:true},
+    {seq:4,type:'tool_result',tool:'Bash',output:'private',hidden:true},
+    {seq:5,type:'tool_result',tool:'Read',output:'<thinking>private</thinking>'}
+  ]);
+  assert.equal(log.steps[0].output,'abc');
+  assert.doesNotMatch(JSON.stringify(log),/private/);
+});
+test('工具详情受限时只保留工具名称，不展示命令和结果',async()=>{
+  const {mergeSteps}=await model;
+  const {steps}=mergeSteps(null,[
+    {seq:0,type:'tool_use',tool:'Bash',call_id:'c',tool_details_restricted:true,input:{command:'private'}},
+    {seq:1,type:'tool_result',call_id:'c',output:'private'}
+  ]);
+  assert.equal(steps[0].text,'Bash');
+  assert.doesNotMatch(JSON.stringify(steps),/private/);
+});

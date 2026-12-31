@@ -18,9 +18,9 @@
 .board-name .agent-avatar,.board-event.run>.agent-avatar{width:18px;height:18px;font-size:10px}
 .board-name .agent-emoji,.board-event.run>.agent-emoji{font-size:12px}
 .board-event.run>.agent-avatar{margin-right:6px}
-.board-event.ai .board-line{gap:7px}
-.board-event.ai .board-line strong{overflow-wrap:anywhere}
-.board-event.ai .board-line time{flex:none}
+.board-event .board-line{gap:7px}
+.board-event .board-line strong{overflow-wrap:anywhere}
+.board-event .board-line time{flex:none}
 #panel #board-reply .board-recipient+.agent-picker{flex:1 1 110px;min-width:105px;max-width:240px;padding:5px 8px;font-size:12px;gap:6px;color:#234f88;border-color:#d9e3f3;background-color:#f5f8fe;border-radius:8px}
 #board-reply .agent-avatar{width:20px;height:20px}
 @media(max-width:480px){
